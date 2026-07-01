@@ -1,0 +1,127 @@
+import requests
+import logging
+from typing import Dict, List, Any, Optional
+from backend.config import settings
+
+logger = logging.getLogger("meridian.github_client")
+
+class GitHubClientError(Exception):
+    pass
+
+class GitHubRateLimitError(GitHubClientError):
+    def __init__(self, message: str, reset_time: Optional[int] = None):
+        super().__init__(message)
+        self.reset_time = reset_time
+
+class GitHubClient:
+    def __init__(self):
+        self.token = settings.github_token
+        self.base_url = "https://api.github.com"
+        self.timeout = 10.0  # seconds
+
+    def _get_headers(self) -> Dict[str, str]:
+        headers = {
+            "Accept": "application/vnd.github.v3+json",
+            "User-Agent": "Meridian-Cartogram-App"
+        }
+        if self.token:
+            headers["Authorization"] = f"Bearer {self.token}"
+        return headers
+
+    def _request(self, method: str, path: str, params: Optional[Dict[str, Any]] = None) -> Any:
+        url = f"{self.base_url.rstrip('/')}/{path.lstrip('/')}"
+        try:
+            response = requests.request(
+                method,
+                url,
+                headers=self._get_headers(),
+                params=params,
+                timeout=self.timeout
+            )
+            
+            # Check rate limits
+            remaining = response.headers.get("X-RateLimit-Remaining")
+            if remaining is not None:
+                logger.debug(f"GitHub API Rate Limit Remaining: {remaining}")
+                
+            if response.status_code == 403 or response.status_code == 429:
+                # Might be a rate limit
+                if remaining == "0":
+                    reset_time = response.headers.get("X-RateLimit-Reset")
+                    reset_val = int(reset_time) if reset_time else None
+                    raise GitHubRateLimitError(
+                        "GitHub API rate limit exceeded. Please try again later or add a GITHUB_TOKEN.",
+                        reset_time=reset_val
+                    )
+            
+            response.raise_for_status()
+            
+            # For endpoints returning JSON
+            if response.status_code == 204:
+                return None
+            return response.json()
+            
+        except requests.exceptions.HTTPError as e:
+            logger.error(f"HTTP error querying GitHub path {path}: {e}")
+            raise GitHubClientError(f"GitHub API returned error: {e.response.status_code} - {e.response.text}")
+        except requests.exceptions.RequestException as e:
+            logger.error(f"Network error querying GitHub path {path}: {e}")
+            raise GitHubClientError(f"GitHub API connection failed: {str(e)}")
+
+    def get_repository(self, owner: str, repo: str) -> Dict[str, Any]:
+        """Fetches repository metadata to verify existence and get default branch."""
+        # SSRF / parameter check: owner and repo must be strings.
+        # Safe construction since path parts are parsed/validated.
+        return self._request("GET", f"repos/{owner}/{repo}")
+
+    def get_tree(self, owner: str, repo: str, sha: str) -> Dict[str, Any]:
+        """Fetches recursive tree from Git Trees API."""
+        return self._request("GET", f"repos/{owner}/{repo}/git/trees/{sha}", params={"recursive": "1"})
+
+    def get_file(self, owner: str, repo: str, path: str, ref: Optional[str] = None) -> str:
+        """Fetches contents of a file."""
+        # Using raw.githubusercontent.com for file downloads is often cleaner and bypasses base64 decoding.
+        # However, to support private repos or authenticated token use, we can use the API.
+        # Let's fetch using standard API: repos/{owner}/{repo}/contents/{path}
+        # But we must be careful with large files or binary files. We want text content.
+        params = {}
+        if ref:
+            params["ref"] = ref
+            
+        # Call contents API
+        data = self._request("GET", f"repos/{owner}/{repo}/contents/{path}", params=params)
+        
+        # GitHub contents API returns file info, including 'content' field in base64 if it's a file
+        if isinstance(data, dict) and data.get("type") == "file":
+            import base64
+            content_b64 = data.get("content", "")
+            # Content might have newlines in base64 encoding
+            decoded_bytes = base64.b64decode(content_b64.replace("\n", ""))
+            try:
+                return decoded_bytes.decode("utf-8")
+            except UnicodeDecodeError:
+                return decoded_bytes.decode("latin-1", errors="replace")
+                
+        raise GitHubClientError(f"Path {path} is not a file or could not be decoded.")
+
+    def list_issues(self, owner: str, repo: str) -> List[Dict[str, Any]]:
+        """Lists open issues for a repository."""
+        # Fetching first page (up to 100).
+        # We can implement pagination if needed, but for MVP 100 issues is plenty.
+        params = {
+            "state": "open",
+            "per_page": 100,
+            "sort": "updated",
+            "direction": "desc"
+        }
+        return self._request("GET", f"repos/{owner}/{repo}/issues", params=params)
+
+    def search_repositories(self, query: str) -> Dict[str, Any]:
+        """Searches repositories matching a query."""
+        params = {
+            "q": query,
+            "sort": "stars",
+            "order": "desc",
+            "per_page": 20
+        }
+        return self._request("GET", "search/repositories", params=params)
