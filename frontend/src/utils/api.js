@@ -1,18 +1,30 @@
-const API_BASE = import.meta.env.VITE_API_BASE || "http://127.0.0.1:8000";
+const API_BASE = (import.meta.env.VITE_API_BASE || "").replace(/\/$/, "");
 
 export async function api(path, options = {}) {
-  const response = await fetch(`${API_BASE}${path}`, {
-    headers: { "Content-Type": "application/json", ...(options.headers || {}) },
-    ...options,
-  });
+  let response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+      ...options,
+    });
+  } catch (error) {
+    throw new Error(
+      `Could not reach the Atlo API. Make sure the backend is running on http://127.0.0.1:8000. ${error.message}`
+    );
+  }
 
   if (!response.ok) {
     let message = "Request failed";
     try {
-      const data = await response.json();
-      message = data.detail || message;
+      const bodyText = await response.text();
+      try {
+        const data = JSON.parse(bodyText);
+        message = data.detail || message;
+      } catch {
+        message = bodyText || message;
+      }
     } catch {
-      message = await response.text();
+      // fallback if reading text fails
     }
     throw new Error(typeof message === "string" ? message : JSON.stringify(message));
   }

@@ -1,22 +1,35 @@
 import os
+from pathlib import Path
 from typing import List
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import Field
+
+# Resolve .env from the backend/ directory regardless of cwd
+_HERE = Path(__file__).parent
+_ENV_CANDIDATES = [_HERE / ".env", _HERE.parent / ".env"]
+_ENV_FILE = next((str(p) for p in _ENV_CANDIDATES if p.exists()), ".env")
 
 class Settings(BaseSettings):
     github_token: str = Field(default="", validation_alias="GITHUB_TOKEN")
     groq_api_key: str = Field(default="", validation_alias="GROQ_API_KEY")
     mapper_backend: str = Field(default="keyword", validation_alias="MAPPER_BACKEND")
     allowed_origins: List[str] = Field(
-        default=["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:3000"],
+        default=[
+            "http://localhost:5173",
+            "http://127.0.0.1:5173",
+            "http://localhost:5174",
+            "http://127.0.0.1:5174",
+            "http://localhost:3000",
+        ],
         validation_alias="ALLOWED_ORIGINS"
     )
-    max_repo_files: int = Field(default=500, validation_alias="MAX_REPO_FILES")
+    max_repo_files: int = Field(default=2000, validation_alias="MAX_REPO_FILES")
+    max_content_files: int = Field(default=60, validation_alias="MAX_CONTENT_FILES")
+    max_file_content_bytes: int = Field(default=60000, validation_alias="MAX_FILE_CONTENT_BYTES")
     database_path: str = Field(default="meridian.db", validation_alias="DATABASE_PATH")
 
-    # Load from environment variables or .env file
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=_ENV_FILE,
         env_file_encoding="utf-8",
         extra="ignore"
     )

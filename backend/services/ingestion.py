@@ -11,6 +11,24 @@ from backend.services.difficulty import score_issue
 
 logger = logging.getLogger("meridian.ingestion")
 
+EXCLUDED_PATH_PARTS = {
+    ".git",
+    ".github",
+    ".next",
+    ".nuxt",
+    ".pytest_cache",
+    ".venv",
+    "__pycache__",
+    "build",
+    "coverage",
+    "dist",
+    "node_modules",
+    "target",
+    "vendor",
+}
+
+SOURCE_PRIORITY_DIRS = ("src/", "app/", "lib/", "backend/", "frontend/", "packages/", "components/")
+
 def get_module_name(path: str) -> str:
     """Helper to derive top-level directory/module name from path."""
     parts = [p for p in path.split("/") if p]
@@ -49,6 +67,11 @@ def get_language_from_path(path: str) -> str:
     }
     return mapping.get(ext, "Unknown")
 
+def should_keep_file(path: str) -> bool:
+    """Drops generated/dependency paths that slow ingestion and clutter the map."""
+    parts = {part.lower() for part in path.split("/")}
+    return not parts.intersection(EXCLUDED_PATH_PARTS)
+
 def is_guideline_file(path: str) -> bool:
     """Checks if the file name matches contribution guidelines, CoC, or templates."""
     name = path.lower()
@@ -80,6 +103,26 @@ def infer_setup_hint(paths: List[str]) -> str:
         hints.append("Rust")
 
     return " + ".join(hints) if hints else "Standard repository setup"
+
+def content_fetch_priority(file_item: Dict[str, Any]) -> tuple:
+    """Ranks files for the bounded content fetch budget."""
+    path = file_item["path"]
+    lang = get_language_from_path(path)
+    is_guide = is_guideline_file(path)
+    is_source = lang in ("Python", "JavaScript", "TypeScript", "Go")
+    in_source_dir = path.startswith(SOURCE_PRIORITY_DIRS)
+    size = file_item.get("size", 0)
+
+    if is_guide:
+        bucket = 0
+    elif is_source and in_source_dir:
+        bucket = 1
+    elif is_source:
+        bucket = 2
+    else:
+        bucket = 3
+
+    return (bucket, size, path.count("/"), path)
 
 def get_cached_repository(owner: str, repo: str) -> Optional[Dict[str, Any]]:
     """Fetches a repository metadata from database cache if exists."""
@@ -126,7 +169,10 @@ def ingest_repository(url: str, force_refresh: bool = False) -> Repository:
     tree_items = tree_data.get("tree", [])
     
     # 2. Filter for files (blobs) only and enforce size limit
-    files = [item for item in tree_items if item.get("type") == "blob"]
+    files = [
+        item for item in tree_items
+        if item.get("type") == "blob" and should_keep_file(item.get("path", ""))
+    ]
     if len(files) > settings.max_repo_files:
         raise ValueError(
             f"Repository exceeds the size limit of {settings.max_repo_files} files (has {len(files)})."
@@ -134,6 +180,42 @@ def ingest_repository(url: str, force_refresh: bool = False) -> Repository:
         
     ingested_time = datetime.now(timezone.utc).isoformat()
     
+    # 2.5. Fetch file contents outside database transaction to keep database locks brief
+    file_contents = {}
+    content_candidates = [
+        f for f in files
+        if (
+            is_guideline_file(f["path"]) or
+            get_language_from_path(f["path"]) in ("Python", "JavaScript", "TypeScript", "Go")
+        ) and f.get("size", 0) <= settings.max_file_content_bytes
+    ]
+    content_fetch_paths = {
+        f["path"]
+        for f in sorted(content_candidates, key=content_fetch_priority)[:settings.max_content_files]
+    }
+
+    logger.info(
+        "Fetching content for %s prioritized files outside database transaction...",
+        len(content_fetch_paths),
+    )
+    for f in files:
+        path = f["path"]
+        lang = get_language_from_path(path)
+        is_code = lang in ("Python", "JavaScript", "TypeScript", "Go")
+        is_guide = is_guideline_file(path)
+        
+        if (is_code or is_guide) and path in content_fetch_paths:
+            file_size = f.get("size", 0)
+            if file_size <= settings.max_file_content_bytes:
+                try:
+                    logger.info(f"Fetching content for: {path}")
+                    content = client.get_file(owner, repo, path, ref=default_branch)
+                    file_contents[path] = content
+                except Exception as e:
+                    logger.warning(f"Failed to fetch content for {path}: {e}")
+            else:
+                logger.info(f"Skipping content fetch for large file {path} ({file_size} bytes)")
+
     # 3. Save repo and files inside transaction
     with get_db_connection() as conn:
         cursor = conn.cursor()
@@ -157,27 +239,12 @@ def ingest_repository(url: str, force_refresh: bool = False) -> Repository:
         )
         repo_id = cursor.lastrowid
         
-        logger.info(f"Caching {len(files)} files into database...")
+        logger.info("Caching %s files into database...", len(files))
         for f in files:
             path = f["path"]
             module = get_module_name(path)
             lang = get_language_from_path(path)
-            
-            content = None
-            # Fetch content for code files or contribution guidelines
-            is_code = lang in ("Python", "JavaScript", "TypeScript", "Go")
-            is_guide = is_guideline_file(path)
-            
-            if is_code or is_guide:
-                file_size = f.get("size", 0)
-                if file_size <= 102400:  # 100KB limit
-                    try:
-                        logger.info(f"Fetching content for: {path}")
-                        content = client.get_file(owner, repo, path, ref=default_branch)
-                    except Exception as e:
-                        logger.warning(f"Failed to fetch content for {path}: {e}")
-                else:
-                    logger.info(f"Skipping content fetch for large file {path} ({file_size} bytes)")
+            content = file_contents.get(path)
             
             cursor.execute(
                 """

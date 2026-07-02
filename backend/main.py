@@ -12,7 +12,6 @@ from backend.config import settings
 from backend.db import init_db, get_db_connection
 from backend.models import Repository
 from backend.services.ingestion import ingest_repository
-from backend.services.discovery import search_repositories
 from backend.clients.github import GitHubClientError, GitHubRateLimitError
 from backend.services.mapper import run_mapping_for_repo, get_issues_with_mappings
 from backend.security.rate_limit import RateLimitMiddleware
@@ -23,7 +22,7 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s"
 )
-logger = logging.getLogger("meridian")
+logger = logging.getLogger("atlo")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -38,8 +37,8 @@ async def lifespan(app: FastAPI):
     yield
 
 app = FastAPI(
-    title="Meridian API",
-    description="Backend for Cartogram/Meridian repo visualization and issue analysis",
+    title="Atlo API",
+    description="Backend for Atlo repo visualization and issue analysis",
     version="0.1.0",
     lifespan=lifespan
 )
@@ -276,25 +275,6 @@ def get_repo_health_endpoint(id: int):
         "setup_hint": repo["setup_hint"] or ""
     }
 
-@app.get("/api/discover")
-def discover_repos_endpoint(
-    language: Optional[str] = None,
-    topic: Optional[str] = None,
-    min_good_first: int = 0,
-    activity: Optional[str] = None,
-    size: Optional[str] = None
-):
-    """
-    Endpoint to discover beginner-friendly repositories matching stack criteria.
-    """
-    logger.info("Received request for repository discovery")
-    return search_repositories(
-        language=language,
-        topic=topic,
-        min_good_first=min_good_first,
-        activity=activity,
-        size=size
-    )
 
 @app.get("/api/repos/{id}/export")
 def export_repo_endpoint(

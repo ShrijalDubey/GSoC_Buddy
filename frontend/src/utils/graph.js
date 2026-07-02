@@ -1,6 +1,15 @@
+// Colours that read clearly on a white/light-grey canvas
 const MODULE_PALETTE = [
-  "#38bdf8", "#818cf8", "#34d399", "#fbbf24", "#f472b6",
-  "#fb7185", "#a78bfa", "#2dd4bf", "#60a5fa", "#f97316",
+  "#2563eb", // blue-600
+  "#7c3aed", // violet-600
+  "#0891b2", // cyan-600
+  "#d97706", // amber-600
+  "#db2777", // pink-600
+  "#dc2626", // red-600
+  "#059669", // emerald-600
+  "#0284c7", // sky-600
+  "#c026d3", // fuchsia-600
+  "#ea580c", // orange-600
 ];
 
 export function moduleColor(module) {
@@ -18,33 +27,47 @@ export function buildGraphPayload(graph, highlight) {
     nodes: graph.nodes.map((node) => {
       const isMapped = mapped.has(node.path);
       const isNeighbor = neighbors.has(node.path);
-      const isDimmed = hasSelection && !isMapped && !isNeighbor;
+      const isDimmed = hasSelection && !isMapped;
       const centrality = node.centrality || 0;
       const hotspot = node.open_issue_count || 0;
 
       return {
         ...node,
         id: node.path,
-        val: 1.2 + centrality * 14 + Math.min(hotspot, 6) * 0.8,
-        color: isMapped ? "#f59e0b" : isNeighbor ? "#22d3ee" : moduleColor(node.module),
-        opacity: isDimmed ? 0.12 : isMapped ? 1 : isNeighbor ? 0.92 : 0.82,
+        // val drives node radius; keep base bigger so spacing is comfortable.
+        val: 2.6 + centrality * 16 + Math.min(hotspot, 4) * 0.85,
+        color: isMapped
+          ? "#d97706"  // amber-600 – stands out on white
+          : isNeighbor
+            ? "#2563eb" // blue-600
+            : moduleColor(node.module),
+        opacity: isDimmed ? 0.08 : isMapped ? 1.0 : isNeighbor ? 0.95 : 0.85,
         isMapped,
         isNeighbor,
         isDimmed,
         isHotspot: hotspot > 0,
       };
     }),
-    links: graph.edges.map((edge) => ({
-      source: edge.source,
-      target: edge.target,
-      type: edge.type,
-      opacity: hasSelection
-        ? mapped.has(edge.source) || mapped.has(edge.target) ||
-          neighbors.has(edge.source) || neighbors.has(edge.target)
-          ? 0.55
-          : 0.04
-        : 0.22,
-    })),
+    links: graph.edges.map((edge) => {
+      const sMapped = mapped.has(edge.source);
+      const tMapped = mapped.has(edge.target);
+      let opacity = 0.38;
+      if (hasSelection) {
+        if (sMapped && tMapped) {
+          opacity = 0.85;
+        } else if (sMapped || tMapped) {
+          opacity = 0.2;
+        } else {
+          opacity = 0.04;
+        }
+      }
+      return {
+        source: edge.source,
+        target: edge.target,
+        type: edge.type,
+        opacity,
+      };
+    }),
   };
 }
 
@@ -80,5 +103,5 @@ export function describeBlastRadius(selectedIssue, graph) {
   }
 
   const moduleList = [...modules].slice(0, 3).join(", ") || "unknown";
-  return `Touches ${moduleList} · ${mapped.size} mapped file(s) · ${neighbors.size} neighbor(s)`;
+  return `Touches ${moduleList} - ${mapped.size} mapped file(s) - ${neighbors.size} neighbor(s)`;
 }

@@ -1,5 +1,5 @@
 {
-  "name": "meridian-frontend",
+  "name": "atlo-frontend",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -13,10 +13,7 @@
     "lucide-react": "latest",
     "react": "latest",
     "react-dom": "latest",
-    "react-force-graph-3d": "latest",
-    "three": "latest",
-    "react-force-graph-3d": "^1.29.1",
-    "three": "^0.185.1",
+    "react-force-graph-2d": "^1.25.4",
     "typescript": "latest",
     "vite": "latest"
   }

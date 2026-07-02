@@ -6,10 +6,11 @@ from backend.config import settings
 @contextmanager
 def get_db_connection():
     """Context manager for SQLite connection with foreign keys enabled."""
-    conn = sqlite3.connect(settings.database_path)
+    conn = sqlite3.connect(settings.database_path, timeout=30.0)
     conn.row_factory = sqlite3.Row
     try:
         conn.execute("PRAGMA foreign_keys = ON;")
+        conn.execute("PRAGMA journal_mode = WAL;")
         yield conn
         conn.commit()
     except Exception as e:

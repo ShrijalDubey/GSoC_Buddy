@@ -22,7 +22,7 @@ class GitHubClient:
     def _get_headers(self) -> Dict[str, str]:
         headers = {
             "Accept": "application/vnd.github.v3+json",
-            "User-Agent": "Meridian-Cartogram-App"
+            "User-Agent": "Atlo-App"
         }
         if self.token:
             headers["Authorization"] = f"Bearer {self.token}"
@@ -80,10 +80,22 @@ class GitHubClient:
 
     def get_file(self, owner: str, repo: str, path: str, ref: Optional[str] = None) -> str:
         """Fetches contents of a file."""
-        # Using raw.githubusercontent.com for file downloads is often cleaner and bypasses base64 decoding.
-        # However, to support private repos or authenticated token use, we can use the API.
-        # Let's fetch using standard API: repos/{owner}/{repo}/contents/{path}
-        # But we must be careful with large files or binary files. We want text content.
+        # Attempt to use raw.githubusercontent.com first for speed and to bypass rate limits
+        branch_or_ref = ref or "main"
+        raw_url = f"https://raw.githubusercontent.com/{owner}/{repo}/{branch_or_ref}/{path}"
+        try:
+            headers = {}
+            if self.token:
+                headers["Authorization"] = f"token {self.token}"
+            res = requests.get(raw_url, headers=headers, timeout=self.timeout)
+            if res.status_code == 200:
+                return res.text
+            else:
+                logger.debug(f"raw.githubusercontent.com returned status {res.status_code} for {path}. Falling back to API.")
+        except Exception as e:
+            logger.debug(f"Failed to fetch raw file via raw.githubusercontent.com: {e}. Falling back to API.")
+
+        # Fallback to standard Contents API
         params = {}
         if ref:
             params["ref"] = ref
