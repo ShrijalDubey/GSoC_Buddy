@@ -1,4 +1,4 @@
-import { Search, Filter, CircleDot } from "lucide-react";
+import { Search, Filter, CircleDot, Clock, Copy, AlertTriangle } from "lucide-react";
 
 const SORT_OPTS = [
   { value: "confidence", label: "Best fit first" },
@@ -7,19 +7,28 @@ const SORT_OPTS = [
   { value: "mappings", label: "Most files" },
 ];
 
+const GROUP_META = {
+  "good-first-issue": { label: "Good first issue", cls: "group-good-first",  emoji: "✨" },
+  "stale":            { label: "Stale",             cls: "group-stale",       emoji: "💤" },
+  "needs-triage":     { label: "Needs triage",      cls: "group-triage",      emoji: "🔍" },
+  "open":             { label: "",                   cls: "",                  emoji: "" },
+};
+
 export default function IssuesTab({
   activeRepo, issues, filtered, selectedIssue, onSelectIssue,
   q, setQ, sort, setSort, diff, setDiff, labelF, setLabelF,
-  user,
+  user, groupFilter, setGroupFilter,
 }) {
   if (!issues.length) {
     return <div className="empty-state">{activeRepo ? "No issues found for this repository." : "Load a repository first."}</div>;
   }
 
   const sortOpts = [...SORT_OPTS];
-  if (user) {
-    sortOpts.unshift({ value: "best-fit", label: "Best fit for you ✨" });
-  }
+  if (user) sortOpts.unshift({ value: "best-fit", label: "Best fit for you ✨" });
+
+  // Count groups for filter pills
+  const groupCounts = { "good-first-issue": 0, "stale": 0, "needs-triage": 0, "open": 0 };
+  for (const iss of issues) groupCounts[iss.group || "open"] = (groupCounts[iss.group || "open"] || 0) + 1;
 
   return (
     <>
@@ -43,6 +52,24 @@ export default function IssuesTab({
 
         <input value={labelF} onChange={(e) => setLabelF(e.target.value)} placeholder="Filter by label..." />
 
+        {/* Group filter pills */}
+        <div className="group-pill-row">
+          {[null, "good-first-issue", "stale", "needs-triage"].map((g) => {
+            const meta = g ? GROUP_META[g] : null;
+            const cnt  = g ? (groupCounts[g] || 0) : issues.length;
+            const label = g ? `${meta.emoji} ${meta.label}` : "All";
+            return (
+              <button
+                key={g ?? "all"}
+                className={`group-pill${(groupFilter ?? null) === g ? " group-pill-active" : ""}`}
+                onClick={() => setGroupFilter?.(g)}
+              >
+                {label} <span className="gp-count">{cnt}</span>
+              </button>
+            );
+          })}
+        </div>
+
         <div className="issues-meta">
           <span className="issue-count-badge"><CircleDot size={10} /> {filtered.length} of {issues.length}</span>
           {selectedIssue && <span className="issues-selected-hint">Issue #{selectedIssue.number} selected</span>}
@@ -51,23 +78,45 @@ export default function IssuesTab({
 
       <div className="issue-list">
         {filtered.map((iss) => {
-          const conf = Math.round((iss.first_pr_confidence || 0) * 100);
+          const conf  = Math.round((iss.first_pr_confidence || 0) * 100);
           const isSel = selectedIssue?.id === iss.id;
+          const group = iss.group || "open";
+          const gMeta = GROUP_META[group];
+          const hasDups = iss.duplicate_ids?.length > 0;
+
           return (
             <button key={iss.id} className={`issue-card ${isSel ? "selected" : ""}`} onClick={() => onSelectIssue(iss)}>
               <div className="ic-top">
                 <span className="ic-num">#{iss.number}</span>
-                <div className="ic-badges"><span className={`badge badge-${iss.difficulty}`}>{iss.difficulty}</span></div>
+                <div className="ic-badges">
+                  <span className={`badge badge-${iss.difficulty}`}>{iss.difficulty}</span>
+                  {group !== "open" && (
+                    <span className={`badge-group ${gMeta.cls}`}>{gMeta.emoji} {gMeta.label}</span>
+                  )}
+                </div>
               </div>
+
               <div className="ic-title">{iss.title}</div>
-              
-              {iss.match_reasons && iss.match_reasons.length > 0 && (
+
+              {iss.match_reasons?.length > 0 && (
                 <div className="ic-reasons">
                   {iss.match_reasons.map((r, idx) => (
                     <span key={idx} className="reason-chip">{r}</span>
                   ))}
                 </div>
               )}
+
+              {/* TTFPR + duplicate warning */}
+              <div className="ic-intel-row">
+                {iss.ttfpr && (
+                  <span className="ic-ttfpr"><Clock size={9} /> ~{iss.ttfpr}</span>
+                )}
+                {hasDups && (
+                  <span className="ic-dup-warn" title={`Similar to ${iss.duplicate_ids.length} other issue(s)`}>
+                    <Copy size={9} /> Potential duplicate
+                  </span>
+                )}
+              </div>
 
               <div className="ic-bottom">
                 <span className="ic-files"><Filter size={10} /> {iss.mappings?.length || 0} file{iss.mappings?.length !== 1 ? "s" : ""}</span>

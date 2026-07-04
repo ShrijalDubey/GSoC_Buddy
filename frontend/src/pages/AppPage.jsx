@@ -69,6 +69,7 @@ export default function AppPage() {
   const [diff, setDiff] = useState("all");
   const [sort, setSort] = useState("confidence");
   const [labelF, setLabelF] = useState("");
+  const [groupFilter, setGroupFilter] = useState(null);
 
   async function handleIngest() {
     const firstIssue = await ingest();
@@ -89,6 +90,7 @@ export default function AppPage() {
   const filtered = useMemo(() => {
     const list = issues.filter((iss) => {
       if (diff !== "all" && iss.difficulty !== diff) return false;
+      if (groupFilter && (iss.group || "open") !== groupFilter) return false;
       if (labelF && !iss.labels?.some((l) => l.toLowerCase().includes(labelF.toLowerCase()))) return false;
       if (!q) return true;
       const s = q.toLowerCase();
@@ -105,7 +107,7 @@ export default function AppPage() {
       if (sort === "mappings") return (b.mappings?.length || 0) - (a.mappings?.length || 0);
       return b.number - a.number;
     });
-  }, [issues, diff, labelF, q, sort]);
+  }, [issues, diff, labelF, q, sort, groupFilter]);
 
   return (
     <div className={`app-shell${panelOpen ? "" : " panel-collapsed"}`} style={{ "--panel-w": `${panelWidth}px` }}>
@@ -128,6 +130,7 @@ export default function AppPage() {
         q={q} setQ={setQ} sort={sort} setSort={setSort} diff={diff} setDiff={setDiff}
         user={user} flash={flash}
         labelF={labelF} setLabelF={setLabelF}
+        groupFilter={groupFilter} setGroupFilter={setGroupFilter}
         onExplain={handleExplain}
         onFeedback={feedback}
         onFocusFile={setFocusedFile}

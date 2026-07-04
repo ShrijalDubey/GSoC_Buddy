@@ -54,6 +54,7 @@ export default function LeftPanel({ panelOpen, setPanelOpen, tab, setTab, onStar
             selectedIssue={tabProps.selectedIssue} onSelectIssue={tabProps.onSelectIssue}
             q={tabProps.q} setQ={tabProps.setQ} sort={tabProps.sort} setSort={tabProps.setSort}
             diff={tabProps.diff} setDiff={tabProps.setDiff} labelF={tabProps.labelF} setLabelF={tabProps.setLabelF}
+            groupFilter={tabProps.groupFilter} setGroupFilter={tabProps.setGroupFilter}
             user={user}
           />
         )}

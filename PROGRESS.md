@@ -65,11 +65,6 @@
 - [ ] "Open in GitHub Codespaces" + "copy clone command" buttons
 - [ ] **Verify:** claim state persists across sessions for a logged-in user
 
-### Phase 7 — Repo comparison
-- [ ] Load and compare 2+ repos side by side (health, responsiveness, issue counts)
-- [ ] Bookmark/save repos per authenticated user in Postgres
-- [ ] **Verify:** comparison view renders correctly for 2 distinct repos
-
 ### Phase 8 — Reliability & ops
 - [ ] Background job + progress endpoint for ingest, replacing blocking spinner with real stages
 - [ ] Self-contained static HTML export report

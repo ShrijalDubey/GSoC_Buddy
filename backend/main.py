@@ -507,6 +507,18 @@ def get_repo_issues_endpoint(id: int, request: Request):
             iss["personalized_score"] = iss.get("first_pr_confidence", 0.0)
             iss["match_reasons"] = []
 
+    # Phase 5: Issue intelligence enrichment (groups, ttfpr, duplicates)
+    try:
+        from backend.services.intelligence import enrich_issues_with_intelligence
+        with get_db_connection() as conn:
+            repo_row = conn.execute(
+                "SELECT median_first_response_hours, merge_rate FROM repositories WHERE id = ?", (id,)
+            ).fetchone()
+        repo_stats = dict(repo_row) if repo_row else {}
+        issues_list = enrich_issues_with_intelligence(issues_list, repo_stats)
+    except Exception as e:
+        logger.warning(f"Intelligence enrichment failed: {e}")
+
     return issues_list
 
 @app.post("/api/mappings/{issue_id}/feedback")
