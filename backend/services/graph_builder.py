@@ -12,7 +12,7 @@ logger = logging.getLogger("meridian.graph_builder")
 PY_IMPORT_FROM = re.compile(r"^\s*from\s+(\.+[a-zA-Z0-9_.]*|[a-zA-Z0-9_.]+)\s+import\s+", re.MULTILINE)
 PY_IMPORT_DIRECT = re.compile(r"^\s*import\s+([a-zA-Z0-9_.,\t ]+)", re.MULTILINE)
 
-JS_TS_IMPORT_ESM = re.compile(r"\bimport\s+.*?\s+from\s+['\"]([^'\"]+)['\"]", re.MULTILINE)
+JS_TS_IMPORT_ESM = re.compile(r"\bimport\s+(?:[^'\"]*?\bfrom\s+)?['\"]([^'\"]+)['\"]", re.DOTALL | re.MULTILINE)
 JS_TS_IMPORT_DIRECT = re.compile(r"\bimport\s+['\"]([^'\"]+)['\"]", re.MULTILINE)
 JS_TS_REQUIRE = re.compile(r"\brequire\s*\(\s*['\"]([^'\"]+)['\"]\s*\)", re.MULTILINE)
 JS_TS_DYNAMIC = re.compile(r"\bimport\s*\(\s*['\"]([^'\"]+)['\"]\s*\)", re.MULTILINE)
@@ -149,55 +149,64 @@ def resolve_python_import(import_name: str, current_file: str, all_files: Set[st
         else:
             candidate_base = module_path.strip("/")
     else:
-        # Absolute import (relative to project root)
+        # Absolute import
         candidate_base = import_name.replace(".", "/")
         
-    candidates = [
-        f"{candidate_base}.py",
-        f"{candidate_base}/__init__.py"
-    ]
-    for c in candidates:
-        if c in all_files:
-            return c
+    # Build candidate bases (either relative to workspace root or direct parent directories)
+    possible_bases = [candidate_base]
+    if not import_name.startswith("."):
+        parts = current_dir.split("/") if current_dir else []
+        for i in range(1, len(parts) + 1):
+            prefix = "/".join(parts[:i])
+            possible_bases.append(f"{prefix}/{candidate_base}")
             
-    # Try directory matching: if import is a directory, map it to init
+    for base in possible_bases:
+        clean_base = base.strip("/")
+        candidates = [
+            f"{clean_base}.py",
+            f"{clean_base}/__init__.py"
+        ]
+        for c in candidates:
+            if c in all_files:
+                return c
+                
     return None
 
 def resolve_js_ts_import(import_path: str, current_file: str, all_files: Set[str]) -> Optional[str]:
     """Resolves a JS/TS relative import or module path to a file path in the repo."""
-    if not import_path.startswith("."):
-        # Standard npm package, skip resolving since it's external (unless aliased, but standard is external)
-        return None
-        
-    current_dir = os.path.dirname(current_file)
+    candidates = []
     
-    # Build candidate absolute path in-repo
-    # Standard path normalization
-    try:
-        raw_path = os.path.normpath(os.path.join(current_dir, import_path)).replace("\\", "/")
-        if raw_path.startswith("."):
-            raw_path = raw_path.lstrip("./")
-    except Exception:
-        return None
+    # 1. If relative import
+    if import_path.startswith("."):
+        current_dir = os.path.dirname(current_file)
+        try:
+            raw_path = os.path.normpath(os.path.join(current_dir, import_path)).replace("\\", "/")
+            if raw_path.startswith("."):
+                raw_path = raw_path.lstrip("./")
+            candidates.append(raw_path)
+        except Exception:
+            pass
+    else:
+        # 2. If aliased or absolute-like (e.g. "@/components/Navbar", "components/Navbar")
+        clean_import = import_path.lstrip("@/").lstrip("~/")
+        candidates.append(clean_import)
         
-    # Check candidates (implicit extensions)
-    candidates = [
-        raw_path,
-        f"{raw_path}.js",
-        f"{raw_path}.ts",
-        f"{raw_path}.jsx",
-        f"{raw_path}.tsx",
-        f"{raw_path}/index.js",
-        f"{raw_path}/index.ts",
-        f"{raw_path}/index.jsx",
-        f"{raw_path}/index.tsx",
-    ]
-    for c in candidates:
-        # Strip leading dots or slashes
-        c_clean = c.strip("/")
-        if c_clean in all_files:
-            return c_clean
-            
+        current_parts = current_file.split("/")
+        if current_parts:
+            # e.g., if current_file is frontend/src/components/Navbar.jsx
+            for i in range(1, len(current_parts)):
+                prefix = "/".join(current_parts[:i])
+                candidates.append(f"{prefix}/{clean_import}")
+                candidates.append(f"{prefix}/src/{clean_import}")
+                
+    # Add common extensions
+    extensions = ["", ".js", ".ts", ".jsx", ".tsx", ".d.ts", "/index.js", "/index.ts", "/index.jsx", "/index.tsx"]
+    for c in list(candidates):
+        for ext in extensions:
+            c_clean = f"{c}{ext}".replace("//", "/").strip("/")
+            if c_clean in all_files:
+                return c_clean
+                
     return None
 
 def resolve_go_import(import_path: str, all_files: Set[str]) -> Optional[str]:

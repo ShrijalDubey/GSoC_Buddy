@@ -44,6 +44,7 @@ class Repository(BaseModel):
     owner: str
     repo: str
     ingested_at: Optional[str] = None
+    default_branch: str = "main"
     health: Optional[RepoHealth] = None
 
 class MappingFeedback(BaseModel):

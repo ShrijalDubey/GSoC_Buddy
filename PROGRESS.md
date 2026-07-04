@@ -31,27 +31,27 @@
 - [x] **Verify:** ranking changes visibly between two different logged-in test profiles
 
 ### Phase 3 — Rich issue explanations
-- [ ] Expand AI explanation to include: summary, why these files, suggested approach, difficulty reasoning, related/duplicate issues, relevant setup context
-- [ ] Structure explanation into labeled sections in the UI, not one prose blob
-- [ ] Cache generated explanations per issue in Postgres
-- [ ] **Verify:** re-opening an explained issue doesn't re-call the LLM
+- [x] Expand AI explanation to include: summary, why these files, suggested approach, difficulty reasoning, related/duplicate issues, relevant setup context
+- [x] Structure explanation into labeled sections in the UI, not one prose blob
+- [x] Cache generated explanations per issue in Postgres
+- [x] **Verify:** re-opening an explained issue doesn't re-call the LLM
 
 ### Phase 4 — Graph visualization overhaul
-- [ ] Node sizing by fan-in + fan-out + commit churn
-- [ ] Color-mode switcher: module, language, issue density, recency
-- [ ] Ego-graph hover highlight
-- [ ] Click → side panel: imports, importers, issues, last commit, hotspot reasoning
-- [ ] Overlay search/filter box on graph canvas
-- [ ] "Focus mode" toggle hiding unrelated nodes on issue selection
-- [ ] Mapped/neighbor-only filter toggle
-- [ ] Folder/module clustering + color; collapsible super-nodes above ~150 files
-- [ ] Distinguish intra- vs cross-module edges (and types if derivable); bundle/curve dense edges
-- [ ] Blast radius overlay with numeric impact score
-- [ ] Mini-map inset for large graphs
-- [ ] Cache stabilized node x/y per repo in Postgres
-- [ ] WebGL/canvas LOD rendering above ~500 nodes; label degradation at low zoom
-- [ ] Optional 3D toggle for very large repos
-- [ ] **Verify:** graph remains performant and interactive on a 500+ file test repo
+- [x] Node sizing by fan-in + fan-out + commit churn
+- [x] Color-mode switcher: module, language, issue density, recency
+- [x] Ego-graph hover highlight
+- [x] Click → side panel: imports, importers, issues, last commit, hotspot reasoning
+- [x] Overlay search/filter box on graph canvas
+- [x] "Focus mode" toggle hiding unrelated nodes on issue selection
+- [x] Mapped/neighbor-only filter toggle
+- [x] Folder/module clustering + color; collapsible super-nodes above ~150 files
+- [x] Distinguish intra- vs cross-module edges (and types if derivable); bundle/curve dense edges
+- [x] Blast radius overlay with numeric impact score
+- [x] Mini-map inset for large graphs
+- [x] Cache stabilized node x/y per repo in Postgres
+- [x] WebGL/canvas LOD rendering above ~500 nodes; label degradation at low zoom
+- [x] Optional 3D toggle for very large repos
+- [x] **Verify:** graph remains performant and interactive on a 500+ file test repo
 
 ### Phase 5 — Issue intelligence
 - [ ] Auto-group issues: good-first-issue / stale / needs-triage

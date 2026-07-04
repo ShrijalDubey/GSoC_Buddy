@@ -63,6 +63,7 @@ export default function AppPage() {
   const [focusedFile, setFocusedFile] = useState(null);
   const [panelOpen, setPanelOpen] = useState(true);
   const [tab, setTab] = useState("load");
+  const [colorMode, setColorMode] = useState("module");
 
   const [q, setQ] = useState("");
   const [diff, setDiff] = useState("all");
@@ -134,7 +135,16 @@ export default function AppPage() {
       />
 
       <div className="map-viewport">
-        <RepoGraph2D graph={graph} selectedIssue={selectedIssue} onSelectIssue={selectIssue} issues={issues} focusedFilePath={focusedFile} activeRepo={activeRepo} />
+        <RepoGraph2D
+          graph={graph}
+          selectedIssue={selectedIssue}
+          onSelectIssue={selectIssue}
+          issues={issues}
+          focusedFilePath={focusedFile}
+          activeRepo={activeRepo}
+          colorMode={colorMode}
+          onColorModeChange={setColorMode}
+        />
       </div>
 
       <LoadingOverlay show={busy === "ingest"} />

@@ -14,6 +14,7 @@
     "react": "latest",
     "react-dom": "latest",
     "react-force-graph-2d": "^1.25.4",
+    "react-force-graph-3d": "^1.29.1",
     "typescript": "latest",
     "vite": "latest"
   }

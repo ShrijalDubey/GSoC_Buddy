@@ -40,3 +40,4 @@ build/
 Thumbs.db
 .idea/
 .vscode/
+.aider*

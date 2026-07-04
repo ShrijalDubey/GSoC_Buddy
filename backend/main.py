@@ -394,6 +394,7 @@ def ingest_repo_endpoint(payload: RepoIngestRequest):
 def get_repo_graph_endpoint(id: int):
     """
     Returns the dependency graph (nodes and edges) for a given repository.
+    Includes fan_in, fan_out, commit_churn, last_commit, and cached node positions.
     """
     logger.info(f"Received request for repository graph (ID: {id})")
     
@@ -403,9 +404,11 @@ def get_repo_graph_endpoint(id: int):
         if not repo:
             raise HTTPException(status_code=404, detail="Repository not found")
             
-        # Fetch file nodes
+        # Fetch file nodes with all graph columns
         file_rows = conn.execute(
-            "SELECT path, module, language, centrality, open_issue_count FROM files WHERE repo_id = ?",
+            """SELECT path, module, language, centrality, open_issue_count,
+                      fan_in, fan_out, commit_churn, node_x, node_y, last_commit
+               FROM files WHERE repo_id = ?""",
             (id,)
         ).fetchall()
         
@@ -417,8 +420,40 @@ def get_repo_graph_endpoint(id: int):
         
     nodes = [dict(row) for row in file_rows]
     edges = [dict(row) for row in edge_rows]
+
+    # Compute fan_in / fan_out from edges if not already stored
+    fan_in_count = {}
+    fan_out_count = {}
+    for e in edges:
+        src, tgt = e["source"], e["target"]
+        fan_out_count[src] = fan_out_count.get(src, 0) + 1
+        fan_in_count[tgt] = fan_in_count.get(tgt, 0) + 1
+
+    for node in nodes:
+        p = node["path"]
+        if not node.get("fan_in"):
+            node["fan_in"] = fan_in_count.get(p, 0)
+        if not node.get("fan_out"):
+            node["fan_out"] = fan_out_count.get(p, 0)
     
     return {"nodes": nodes, "edges": edges}
+
+
+class GraphPositionsRequest(BaseModel):
+    positions: dict  # {path: {x: float, y: float}}
+
+@app.post("/api/repos/{id}/graph/positions")
+def save_graph_positions_endpoint(id: int, payload: GraphPositionsRequest):
+    """
+    Caches node x/y positions for a repo so the graph reopens in a stable layout.
+    """
+    with get_db_connection() as conn:
+        for path, pos in payload.positions.items():
+            conn.execute(
+                "UPDATE files SET node_x = ?, node_y = ? WHERE repo_id = ? AND path = ?",
+                (pos.get("x"), pos.get("y"), id, path)
+            )
+    return {"saved": len(payload.positions)}
 
 @app.get("/api/repos/{id}/issues")
 def get_repo_issues_endpoint(id: int, request: Request):

@@ -27,6 +27,10 @@ class Settings(BaseSettings):
     max_content_files: int = Field(default=60, validation_alias="MAX_CONTENT_FILES")
     max_file_content_bytes: int = Field(default=60000, validation_alias="MAX_FILE_CONTENT_BYTES")
     database_url: str = Field(default="postgresql://postgres:postgres@localhost:5432/atlo", validation_alias="DATABASE_URL")
+    github_client_id: str = Field(default="", validation_alias="GITHUB_CLIENT_ID")
+    github_client_secret: str = Field(default="", validation_alias="GITHUB_CLIENT_SECRET")
+    encryption_key: str = Field(default="", validation_alias="ENCRYPTION_KEY")
+    jwt_secret: str = Field(default="jwt_fallback_secret_key_123", validation_alias="JWT_SECRET")
 
     model_config = SettingsConfigDict(
         env_file=_ENV_FILE,

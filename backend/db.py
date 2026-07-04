@@ -44,7 +44,13 @@ class DBFile(Base):
     content = Column(Text, nullable=True)
     centrality = Column(Float, default=0.0)
     open_issue_count = Column(Integer, default=0)
-    
+    fan_in = Column(Integer, default=0)       # number of files that import this file
+    fan_out = Column(Integer, default=0)      # number of files this file imports
+    commit_churn = Column(Integer, default=0) # number of commits touching this file
+    node_x = Column(Float, nullable=True)     # cached graph x position
+    node_y = Column(Float, nullable=True)     # cached graph y position
+    last_commit = Column(String(50), nullable=True)  # ISO date of last commit
+
     __table_args__ = (
         PrimaryKeyConstraint('repo_id', 'path'),
     )
@@ -135,6 +141,19 @@ class DBUser(Base):
     name = Column(String(255), nullable=True)
     email = Column(String(255), nullable=True)
     encrypted_access_token = Column(Text, nullable=False)
+    created_at = Column(String(50), nullable=False)
+    updated_at = Column(String(50), nullable=False)
+
+
+class DBUserProfile(Base):
+    __tablename__ = 'user_profiles'
+    
+    user_id = Column(BigInteger, ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+    languages = Column(Text, default='[]')  # JSON array
+    topics = Column(Text, default='[]')     # JSON array
+    manual_languages = Column(Text, default='[]') # JSON array
+    manual_topics = Column(Text, default='[]')    # JSON array
+    manual_files = Column(Text, default='[]')     # JSON array
     created_at = Column(String(50), nullable=False)
     updated_at = Column(String(50), nullable=False)
 

@@ -233,11 +233,75 @@ class LLMMapper(IssueFileMapper):
 # Factory helper
 # ---------------------------------------------------------------------------
 
+class HybridMapper(IssueFileMapper):
+    """
+    Highly accurate mapper that:
+    1. Scans the issue text for explicit paths or basenames of files present in the repo.
+    2. Runs the LLMMapper (if Groq key is set).
+    3. Runs KeywordMapper.
+    Merges and ranks results to yield high accuracy.
+    """
+    def map(self, issue: Dict[str, Any], repo_vocab: List[Dict[str, Any]]) -> List[Mapping]:
+        issue_id = issue["id"]
+        title = issue.get("title", "") or ""
+        body = issue.get("body", "") or ""
+        combined_text = f"{title}\n{body}"
+        
+        # Gather all file paths from the repo vocabulary
+        all_paths = sorted(list({entry["path"] for entry in repo_vocab if "path" in entry}))
+        
+        explicit_mappings = []
+        for path in all_paths:
+            basename = path.split("/")[-1]
+            # Check direct path match (case-insensitive)
+            if path.lower() in combined_text.lower():
+                explicit_mappings.append(Mapping(
+                    issue_id=issue_id,
+                    file_path=path,
+                    confidence=1.0,
+                    matched_term=f"Explicit path match: {path}"
+                ))
+            else:
+                # Check filename match (case-insensitive with word boundaries)
+                # Length check to avoid matching very short words
+                if len(basename) >= 4:
+                    pattern = r"\b" + re.escape(basename.lower()) + r"\b"
+                    if re.search(pattern, combined_text.lower()):
+                        explicit_mappings.append(Mapping(
+                            issue_id=issue_id,
+                            file_path=path,
+                            confidence=0.95,
+                            matched_term=f"Explicit file match: {basename}"
+                        ))
+                        
+        llm_mappings = []
+        if settings.groq_api_key:
+            try:
+                llm_mappings = LLMMapper().map(issue, repo_vocab)
+            except Exception as e:
+                logger.warning(f"LLMMapper failed during hybrid map: {e}")
+                
+        kw_mappings = KeywordMapper().map(issue, repo_vocab)
+        
+        # Merge all mappings
+        merged = {}
+        for m in kw_mappings:
+            merged[m.file_path] = m
+            
+        for m in llm_mappings:
+            if m.file_path not in merged or m.confidence > merged[m.file_path].confidence:
+                merged[m.file_path] = m
+                
+        for m in explicit_mappings:
+            merged[m.file_path] = m
+            
+        result = list(merged.values())
+        result.sort(key=lambda x: x.confidence, reverse=True)
+        return result[:12]
+
 def get_mapper() -> IssueFileMapper:
-    """Returns the active mapper implementation. Swap here to use LLMMapper."""
-    if settings.mapper_backend.lower() == "llm":
-        return LLMMapper()
-    return KeywordMapper()
+    """Returns the active mapper implementation."""
+    return HybridMapper()
 
 
 # ---------------------------------------------------------------------------
@@ -312,7 +376,7 @@ def get_issues_with_mappings(repo_id: int) -> List[Dict[str, Any]]:
             """
             SELECT id, number, title, body, labels, comment_count,
                    created_at, updated_at, assignees, is_stale,
-                   difficulty, first_pr_confidence
+                   difficulty, first_pr_confidence, explanation
             FROM issues WHERE repo_id = ?
             ORDER BY first_pr_confidence DESC, difficulty ASC
             """,

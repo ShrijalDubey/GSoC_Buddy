@@ -151,6 +151,7 @@ def ingest_repository(url: str, force_refresh: bool = False) -> Repository:
                 owner=cached["owner"],
                 repo=cached["repo"],
                 ingested_at=cached["ingested_at"],
+                default_branch=cached["default_branch"] or "main",
                 health=RepoHealth(
                     median_first_response_hours=cached["median_first_response_hours"],
                     merge_rate=cached["merge_rate"],
@@ -232,10 +233,10 @@ def ingest_repository(url: str, force_refresh: bool = False) -> Repository:
 
         cursor.execute(
             """
-            INSERT INTO repositories (owner, repo, ingested_at, setup_hint)
-            VALUES (?, ?, ?, ?)
+            INSERT INTO repositories (owner, repo, ingested_at, setup_hint, default_branch)
+            VALUES (?, ?, ?, ?, ?)
             """,
-            (owner, repo, ingested_time, setup_hint)
+            (owner, repo, ingested_time, setup_hint, default_branch)
         )
         repo_id = cursor.lastrowid
         
@@ -262,6 +263,7 @@ def ingest_repository(url: str, force_refresh: bool = False) -> Repository:
         owner=owner,
         repo=repo,
         ingested_at=ingested_time,
+        default_branch=default_branch,
         health=RepoHealth(setup_hint=setup_hint)
     )
 
