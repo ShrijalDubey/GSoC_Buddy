@@ -2,7 +2,7 @@ import sqlite3
 import re
 import logging
 from contextlib import contextmanager
-from sqlalchemy import create_engine, text, Column, Integer, String, Float, ForeignKey, Text, UniqueConstraint, PrimaryKeyConstraint, ForeignKeyConstraint
+from sqlalchemy import create_engine, text, Column, Integer, BigInteger, String, Float, ForeignKey, Text, UniqueConstraint, PrimaryKeyConstraint, ForeignKeyConstraint
 from sqlalchemy.orm import declarative_base, sessionmaker
 from backend.config import settings
 
@@ -66,7 +66,7 @@ class DBIssue(Base):
     __tablename__ = 'issues'
     
     repo_id = Column(Integer, ForeignKey('repositories.id', ondelete='CASCADE'), nullable=False)
-    id = Column(Integer, nullable=False)
+    id = Column(BigInteger, nullable=False)
     number = Column(Integer, nullable=False)
     title = Column(String(512), nullable=False)
     body = Column(Text, nullable=True)
@@ -88,7 +88,7 @@ class DBMapping(Base):
     __tablename__ = 'mappings'
     
     repo_id = Column(Integer, ForeignKey('repositories.id', ondelete='CASCADE'), nullable=False)
-    issue_id = Column(Integer, nullable=False)
+    issue_id = Column(BigInteger, nullable=False)
     file_path = Column(String(1024), nullable=False)
     confidence = Column(Float, nullable=False)
     matched_term = Column(String(255), nullable=False)
@@ -105,7 +105,7 @@ class DBMapping(Base):
 class DBMappingFeedback(Base):
     __tablename__ = 'mapping_feedback'
     
-    issue_id = Column(Integer, nullable=False)
+    issue_id = Column(BigInteger, nullable=False)
     file_path = Column(String(1024), nullable=False)
     feedback_type = Column(String(10), nullable=False)
     created_at = Column(String(50), nullable=False)
@@ -120,7 +120,7 @@ class DBExportShareLink(Base):
     token = Column(String(255), primary_key=True)
     repo_id = Column(Integer, ForeignKey('repositories.id', ondelete='CASCADE'), nullable=False)
     scope = Column(String(50), nullable=False)
-    issue_id = Column(Integer, nullable=True)
+    issue_id = Column(BigInteger, nullable=True)
     format = Column(String(10), nullable=False)
     expires_at = Column(String(50), nullable=False)
     created_at = Column(String(50), nullable=False)
