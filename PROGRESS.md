@@ -7,11 +7,11 @@
 - [x] Write Alembic migration for existing schema
 - [x] Add `docker-compose.yml` with a `postgres` service; document setup in `README.md`
 - [x] Verify all existing endpoints work unchanged against Postgres
-- [ ] Remove dead code/components/CSS left from earlier refactors
-- [ ] Remove `__pycache__`, `.pytest_cache`, `node_modules`, `dist`, stray `.db` files; fix `.gitignore`
-- [ ] Remove unused npm/pip dependencies
-- [ ] Remove commented-out code and debug prints
-- [ ] **Verify:** `npm run build` succeeds, `uvicorn backend.main:app` boots, `/health` returns 200 against Postgres
+- [x] Remove dead code/components/CSS left from earlier refactors
+- [x] Remove `__pycache__`, `.pytest_cache`, `node_modules`, `dist`, stray `.db` files; fix `.gitignore`
+- [x] Remove unused npm/pip dependencies
+- [x] Remove commented-out code and debug prints
+- [x] **Verify:** `npm run build` succeeds, `uvicorn backend.main:app` boots, `/health` returns 200 against Postgres
 
 ### Phase 1 — GitHub OAuth login
 - [ ] Add GitHub OAuth (Authorization Code flow): `/api/auth/github/login`, `/api/auth/github/callback`, `/api/auth/me`, `/api/auth/logout`
