@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     max_repo_files: int = Field(default=2000, validation_alias="MAX_REPO_FILES")
     max_content_files: int = Field(default=60, validation_alias="MAX_CONTENT_FILES")
     max_file_content_bytes: int = Field(default=60000, validation_alias="MAX_FILE_CONTENT_BYTES")
-    database_path: str = Field(default="meridian.db", validation_alias="DATABASE_PATH")
+    database_url: str = Field(default="postgresql://postgres:postgres@localhost:5432/atlo", validation_alias="DATABASE_URL")
 
     model_config = SettingsConfigDict(
         env_file=_ENV_FILE,
