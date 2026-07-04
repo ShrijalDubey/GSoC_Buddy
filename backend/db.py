@@ -108,6 +108,7 @@ class DBMappingFeedback(Base):
     file_path = Column(String(1024), nullable=False)
     feedback_type = Column(String(10), nullable=False)
     created_at = Column(String(50), nullable=False)
+    user_id = Column(BigInteger, ForeignKey('users.id', ondelete='SET NULL'), nullable=True)
     
     __table_args__ = (
         PrimaryKeyConstraint('issue_id', 'file_path'),
@@ -123,6 +124,19 @@ class DBExportShareLink(Base):
     format = Column(String(10), nullable=False)
     expires_at = Column(String(50), nullable=False)
     created_at = Column(String(50), nullable=False)
+
+
+class DBUser(Base):
+    __tablename__ = 'users'
+    
+    id = Column(BigInteger, primary_key=True)
+    login = Column(String(100), nullable=False)
+    avatar_url = Column(String(500), nullable=True)
+    name = Column(String(255), nullable=True)
+    email = Column(String(255), nullable=True)
+    encrypted_access_token = Column(Text, nullable=False)
+    created_at = Column(String(50), nullable=False)
+    updated_at = Column(String(50), nullable=False)
 
 
 # ── SQLite Compatibility Wrappers for PostgreSQL ──

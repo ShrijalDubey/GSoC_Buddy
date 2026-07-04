@@ -1,9 +1,11 @@
 import logging
+import httpx
+import datetime
 from typing import Optional
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Request, HTTPException
+from fastapi import FastAPI, Request, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, PlainTextResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from pydantic import BaseModel
@@ -16,6 +18,8 @@ from backend.clients.github import GitHubClientError, GitHubRateLimitError
 from backend.services.mapper import run_mapping_for_repo, get_issues_with_mappings
 from backend.security.rate_limit import RateLimitMiddleware
 from backend.security.headers import SecurityHeadersMiddleware
+from backend.security.encryption import encrypt_token
+from backend.security.session import set_session_cookie, clear_session_cookie, get_session_user_id
 
 # Configure server-side logging
 logging.basicConfig(
@@ -67,6 +71,9 @@ class MappingFeedbackRequest(BaseModel):
 class ExplainIssueRequest(BaseModel):
     repo_id: Optional[int] = None
 
+class ExplainRepoRequest(BaseModel):
+    force_refresh: bool = False
+
 # Exception Handlers
 @app.exception_handler(ValueError)
 async def value_error_handler(request: Request, exc: ValueError):
@@ -114,6 +121,154 @@ async def global_exception_handler(request: Request, exc: Exception):
 @app.get("/health")
 def health_check():
     return {"status": "ok"}
+
+
+@app.get("/api/auth/github/login")
+def github_login_endpoint():
+    """
+    Redirects the user to GitHub for authentication.
+    Falls back to a mock flow if client credentials are not configured.
+    """
+    if not settings.github_client_id or not settings.github_client_secret:
+        logger.info("GitHub OAuth credentials not set. Falling back to local mock login.")
+        return RedirectResponse(url="http://127.0.0.1:8000/api/auth/github/callback?code=mock_oauth_code_123")
+    
+    redirect_uri = "http://127.0.0.1:8000/api/auth/github/callback"
+    github_url = (
+        f"https://github.com/login/oauth/authorize"
+        f"?client_id={settings.github_client_id}"
+        f"&redirect_uri={redirect_uri}"
+        f"&scope=read:user,repo"
+    )
+    return RedirectResponse(url=github_url)
+
+
+@app.get("/api/auth/github/callback")
+def github_callback_endpoint(code: str, response: Response):
+    """
+    Handles the redirect callback from GitHub OAuth, exchanges the code for a token,
+    stores user info and encrypted token in PostgreSQL, sets a session cookie,
+    and redirects the user back to the React UI home.
+    """
+    user_id = None
+    login = None
+    avatar_url = None
+    name = None
+    email = None
+    access_token = None
+
+    if code.startswith("mock_oauth_code"):
+        # Mock OAuth Flow
+        user_id = 9919
+        login = "atlo-mock-user"
+        name = "Atlo Mock Contributor"
+        email = "mock@atlo.dev"
+        avatar_url = "https://avatars.githubusercontent.com/u/9919?v=4"
+        access_token = "mock_access_token_abc_123"
+    else:
+        # Real OAuth Flow
+        try:
+            # Exchange code for access token
+            token_response = httpx.post(
+                "https://github.com/login/oauth/access_token",
+                headers={"Accept": "application/json"},
+                data={
+                    "client_id": settings.github_client_id,
+                    "client_secret": settings.github_client_secret,
+                    "code": code,
+                    "redirect_uri": "http://127.0.0.1:8000/api/auth/github/callback"
+                },
+                timeout=10.0
+            )
+            token_response.raise_for_status()
+            token_data = token_response.json()
+            access_token = token_data.get("access_token")
+            if not access_token:
+                logger.error(f"Failed to retrieve access token from GitHub callback. Response: {token_data}")
+                raise HTTPException(status_code=400, detail="Failed to retrieve access token from GitHub")
+                
+            # Fetch user profile using access token
+            user_response = httpx.get(
+                "https://api.github.com/user",
+                headers={"Authorization": f"token {access_token}"},
+                timeout=10.0
+            )
+            user_response.raise_for_status()
+            user_data = user_response.json()
+            
+            user_id = user_data.get("id")
+            login = user_data.get("login")
+            avatar_url = user_data.get("avatar_url")
+            name = user_data.get("name")
+            email = user_data.get("email")
+            
+            if not user_id or not login:
+                raise HTTPException(status_code=400, detail="Invalid profile retrieved from GitHub")
+        except httpx.HTTPError as e:
+            logger.error(f"GitHub OAuth HTTP request failed: {e}", exc_info=True)
+            raise HTTPException(status_code=502, detail="Failed to connect to GitHub OAuth services")
+
+    # Store user in PostgreSQL with encrypted access token
+    encrypted_token = encrypt_token(access_token)
+    now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    
+    with get_db_connection() as conn:
+        existing_user = conn.execute("SELECT id FROM users WHERE id = ?", (user_id,)).fetchone()
+        if existing_user:
+            conn.execute(
+                """
+                UPDATE users 
+                SET login = ?, avatar_url = ?, name = ?, email = ?, encrypted_access_token = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (login, avatar_url, name, email, encrypted_token, now, user_id)
+            )
+        else:
+            conn.execute(
+                """
+                INSERT INTO users (id, login, avatar_url, name, email, encrypted_access_token, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (user_id, login, avatar_url, name, email, encrypted_token, now, now)
+            )
+            
+    # Redirect back to the frontend application
+    redirect_resp = RedirectResponse(url="http://127.0.0.1:5173/")
+    set_session_cookie(redirect_resp, user_id)
+    return redirect_resp
+
+
+@app.get("/api/auth/me")
+def get_auth_me_endpoint(request: Request):
+    """
+    Returns the current authenticated user's profile metadata.
+    """
+    user_id = get_session_user_id(request)
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+        
+    with get_db_connection() as conn:
+        user = conn.execute("SELECT id, login, name, email, avatar_url FROM users WHERE id = ?", (user_id,)).fetchone()
+        
+    if not user:
+        raise HTTPException(status_code=401, detail="User session invalid")
+        
+    return {
+        "id": user.id,
+        "login": user.login,
+        "name": user.name,
+        "email": user.email,
+        "avatar_url": user.avatar_url
+    }
+
+
+@app.post("/api/auth/logout")
+def logout_endpoint(response: Response):
+    """
+    Logs out the user by clearing their session cookie.
+    """
+    clear_session_cookie(response)
+    return {"status": "logged_out"}
 
 @app.post("/api/repos", response_model=Repository)
 def ingest_repo_endpoint(payload: RepoIngestRequest):
@@ -193,7 +348,7 @@ def get_repo_issues_endpoint(id: int):
     return get_issues_with_mappings(id)
 
 @app.post("/api/mappings/{issue_id}/feedback")
-def submit_mapping_feedback_endpoint(issue_id: int, payload: MappingFeedbackRequest):
+def submit_mapping_feedback_endpoint(issue_id: int, payload: MappingFeedbackRequest, request: Request):
     """
     Stores thumbs-up/thumbs-down feedback on an issue→file mapping.
     Feedback is persisted for future ML training (PRD §5.5).
@@ -203,17 +358,19 @@ def submit_mapping_feedback_endpoint(issue_id: int, payload: MappingFeedbackRequ
 
     from datetime import datetime, timezone
     now = datetime.now(timezone.utc).isoformat()
+    user_id = get_session_user_id(request)
 
     with get_db_connection() as conn:
         conn.execute(
             """
-            INSERT INTO mapping_feedback (issue_id, file_path, feedback_type, created_at)
-            VALUES (?, ?, ?, ?)
+            INSERT INTO mapping_feedback (issue_id, file_path, feedback_type, created_at, user_id)
+            VALUES (?, ?, ?, ?, ?)
             ON CONFLICT(issue_id, file_path) DO UPDATE SET
                 feedback_type = excluded.feedback_type,
-                created_at = excluded.created_at
+                created_at = excluded.created_at,
+                user_id = excluded.user_id
             """,
-            (issue_id, payload.file_path, payload.feedback_type, now)
+            (issue_id, payload.file_path, payload.feedback_type, now, user_id)
         )
 
     logger.info(f"Mapping feedback recorded: issue={issue_id}, file={payload.file_path}, type={payload.feedback_type}")
@@ -246,6 +403,23 @@ def explain_issue_endpoint(issue_id: int, payload: ExplainIssueRequest = Explain
     if not explanation:
         raise HTTPException(status_code=503, detail="Explanation is unavailable")
     return {"issue_id": issue_id, "repo_id": repo_id, "explanation": explanation}
+
+@app.post("/api/repos/{id}/explain")
+def explain_repo_endpoint(id: int, payload: ExplainRepoRequest = ExplainRepoRequest()):
+    """
+    Generates or returns a cached whole-repo AI briefing: what it does, how issues
+    are triaged/mapped, contributor knowledge level needed, and language mix.
+    """
+    with get_db_connection() as conn:
+        repo = conn.execute("SELECT id FROM repositories WHERE id = ?", (id,)).fetchone()
+        if not repo:
+            raise HTTPException(status_code=404, detail="Repository not found")
+
+    from backend.services.repo_explain import explain_repo
+    explanation = explain_repo(id, force_refresh=payload.force_refresh)
+    if not explanation:
+        raise HTTPException(status_code=503, detail="Explanation is unavailable")
+    return {"repo_id": id, "explanation": explanation}
 
 @app.get("/api/repos/{id}/health")
 def get_repo_health_endpoint(id: int):
