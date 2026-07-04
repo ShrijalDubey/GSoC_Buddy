@@ -14,13 +14,13 @@
 - [x] **Verify:** `npm run build` succeeds, `uvicorn backend.main:app` boots, `/health` returns 200 against Postgres
 
 ### Phase 1 — GitHub OAuth login
-- [ ] Add GitHub OAuth (Authorization Code flow): `/api/auth/github/login`, `/api/auth/github/callback`, `/api/auth/me`, `/api/auth/logout`
-- [ ] Store GitHub access tokens encrypted at rest in Postgres, never exposed to frontend
-- [ ] Session via HTTPS-only cookie or JWT
-- [ ] Frontend: "Sign in with GitHub" button, logged-in user avatar/menu
-- [ ] Keep anonymous repo browsing fully functional; gate only personalized features behind auth
-- [ ] Persist bookmarks/claimed issues/feedback against authenticated user ID
-- [ ] **Verify:** full OAuth login/logout cycle works end-to-end locally
+- [x] Add GitHub OAuth (Authorization Code flow): `/api/auth/github/login`, `/api/auth/github/callback`, `/api/auth/me`, `/api/auth/logout`
+- [x] Store GitHub access tokens encrypted at rest in Postgres, never exposed to frontend
+- [x] Session via HTTPS-only cookie or JWT
+- [x] Frontend: "Sign in with GitHub" button, logged-in user avatar/menu
+- [x] Keep anonymous repo browsing fully functional; gate only personalized features behind auth
+- [x] Persist bookmarks/claimed issues/feedback against authenticated user ID
+- [x] **Verify:** full OAuth login/logout cycle works end-to-end locally
 
 ### Phase 2 — Profile-based issue personalization
 - [ ] Derive skill profile from user's GitHub data (languages, topics, starred/forked repos)
