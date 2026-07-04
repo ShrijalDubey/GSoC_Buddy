@@ -1,11 +1,11 @@
 # PROGRESS
 
 ### Phase 0 — Infra migration
-- [ ] Migrate SQLite (`meridian.db`) → PostgreSQL; FastAPI stays the web framework
-- [ ] Replace sqlite3 usage with SQLAlchemy targeting Postgres via `asyncpg`/`psycopg`
+- [x] Migrate SQLite (`meridian.db`) → PostgreSQL; FastAPI stays the web framework
+- [x] Replace sqlite3 usage with SQLAlchemy targeting Postgres via `asyncpg`/`psycopg`
 - [x] Add `DATABASE_URL` to `backend/.env` and `config.py`; remove `DATABASE_PATH`
-- [ ] Write Alembic migration for existing schema
-- [ ] Add `docker-compose.yml` with a `postgres` service; document setup in `README.md`
+- [x] Write Alembic migration for existing schema
+- [x] Add `docker-compose.yml` with a `postgres` service; document setup in `README.md`
 - [ ] Verify all existing endpoints work unchanged against Postgres
 - [ ] Remove dead code/components/CSS left from earlier refactors
 - [ ] Remove `__pycache__`, `.pytest_cache`, `node_modules`, `dist`, stray `.db` files; fix `.gitignore`
