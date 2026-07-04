@@ -88,12 +88,61 @@ export default function DetailTab({ selectedIssue, graph, busy, onExplain, onFee
 
       {/* AI Explanation / Summary */}
       <div className="detail-meta-section" style={{ marginTop: 16 }}>
-        {selectedIssue.explanation ? (
-          <div className="ai-block">
-            <div className="ai-block-title"><Bot size={14} /> AI Summary & Triage</div>
-            <p><SafeText value={selectedIssue.explanation} /></p>
-          </div>
-        ) : (
+        {selectedIssue.explanation ? (() => {
+          let parsed = null;
+          try {
+            parsed = JSON.parse(selectedIssue.explanation);
+          } catch (e) {
+            parsed = { summary: selectedIssue.explanation };
+          }
+          return (
+            <div className="ai-block-structured">
+              <div className="ai-block-title"><Bot size={14} /> AI Triage Report</div>
+              
+              {parsed.summary && (
+                <div className="ai-section">
+                  <div className="ai-section-hdr">Summary</div>
+                  <div className="ai-section-body"><SafeText value={parsed.summary} /></div>
+                </div>
+              )}
+
+              {parsed.why_files && (
+                <div className="ai-section">
+                  <div className="ai-section-hdr">Why Mapped Files are Affected</div>
+                  <div className="ai-section-body"><SafeText value={parsed.why_files} /></div>
+                </div>
+              )}
+
+              {parsed.approach && (
+                <div className="ai-section">
+                  <div className="ai-section-hdr">Recommended Fixing Approach</div>
+                  <div className="ai-section-body"><SafeText value={parsed.approach} /></div>
+                </div>
+              )}
+
+              {parsed.difficulty_reasoning && (
+                <div className="ai-section">
+                  <div className="ai-section-hdr">Difficulty Reasoning</div>
+                  <div className="ai-section-body"><SafeText value={parsed.difficulty_reasoning} /></div>
+                </div>
+              )}
+
+              {parsed.related_issues && (
+                <div className="ai-section">
+                  <div className="ai-section-hdr">Related Issues & Duplicates</div>
+                  <div className="ai-section-body"><SafeText value={parsed.related_issues} /></div>
+                </div>
+              )}
+
+              {parsed.setup_context && (
+                <div className="ai-section">
+                  <div className="ai-section-hdr">Setup & Verification Context</div>
+                  <div className="ai-section-body"><SafeText value={parsed.setup_context} /></div>
+                </div>
+              )}
+            </div>
+          );
+        })() : (
           <button className="btn-secondary explain-ai-btn" onClick={() => onExplain(selectedIssue)} disabled={busy === `explain-${selectedIssue.id}`}>
             <Bot size={14} />
             {busy === `explain-${selectedIssue.id}` ? "Generating Triage..." : "Explain with AI"}

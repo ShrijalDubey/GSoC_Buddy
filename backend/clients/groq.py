@@ -12,7 +12,7 @@ from backend.config import settings
 logger = logging.getLogger("meridian.groq_client")
 
 GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
-DEFAULT_MODEL = "llama-3.1-8b-instant"
+DEFAULT_MODEL = "llama-3.3-70b-versatile"
 MAX_TOKENS = 512
 TIMEOUT_SECONDS = 20
 
@@ -34,7 +34,7 @@ class GroqClient:
             "Content-Type": "application/json",
         }
 
-    def complete(self, system_prompt: str, user_content: str, model: str = DEFAULT_MODEL) -> str:
+    def complete(self, system_prompt: str, user_content: str, model: str = DEFAULT_MODEL, max_tokens: int = MAX_TOKENS, response_format: dict = None) -> str:
         """
         Calls Groq chat completions.
         user_content should already be delimited as DATA (caller's responsibility — 7.3).
@@ -45,9 +45,11 @@ class GroqClient:
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_content},
             ],
-            "max_tokens": MAX_TOKENS,
+            "max_tokens": max_tokens,
             "temperature": 0.3,
         }
+        if response_format:
+            payload["response_format"] = response_format
         try:
             resp = requests.post(
                 GROQ_API_URL,
