@@ -23,12 +23,12 @@
 - [x] **Verify:** full OAuth login/logout cycle works end-to-end locally
 
 ### Phase 2 — Profile-based issue personalization
-- [ ] Derive skill profile from user's GitHub data (languages, topics, starred/forked repos)
-- [ ] Re-rank issues per logged-in user; boost matches on language/labels/files
-- [ ] Add per-issue "match reasons" chip
-- [ ] Add manual profile editor to override/supplement auto-derived profile
-- [ ] Add "Best fit for you" as a distinct sort option (don't replace existing sorts)
-- [ ] **Verify:** ranking changes visibly between two different logged-in test profiles
+- [x] Derive skill profile from user's GitHub data (languages, topics, starred/forked repos)
+- [x] Re-rank issues per logged-in user; boost matches on language/labels/files
+- [x] Add per-issue "match reasons" chip
+- [x] Add manual profile editor to override/supplement auto-derived profile
+- [x] Add "Best fit for you" as a distinct sort option (don't replace existing sorts)
+- [x] **Verify:** ranking changes visibly between two different logged-in test profiles
 
 ### Phase 3 — Rich issue explanations
 - [ ] Expand AI explanation to include: summary, why these files, suggested approach, difficulty reasoning, related/duplicate issues, relevant setup context
