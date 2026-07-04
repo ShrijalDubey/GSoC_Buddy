@@ -1,0 +1,75 @@
+.map-viewport { grid-row: 2; position: relative; background: var(--bg-surface); overflow: hidden; }
+
+.map-hud-top {
+  position: absolute;
+  top: 14px; left: 14px; right: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.map-info-pill {
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 15px;
+  backdrop-filter: blur(10px);
+  pointer-events: auto;
+  box-shadow: var(--shadow-sm);
+}
+.map-info-pill h3 { font-size: 14px; font-weight: 700; color: var(--text-primary); }
+.map-info-pill p { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+
+.map-zoom-group { display: flex; flex-direction: column; gap: 5px; pointer-events: auto; }
+
+.map-btn {
+  width: 36px; height: 36px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  display: grid; place-items: center;
+  backdrop-filter: blur(8px);
+  transition: all 0.15s;
+  box-shadow: var(--shadow-xs);
+}
+.map-btn:hover { color: var(--accent-dark); border-color: var(--accent); }
+
+.map-legend {
+  position: absolute;
+  bottom: 14px; left: 14px;
+  display: flex; align-items: center; gap: 12px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 13px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  backdrop-filter: blur(8px);
+  z-index: 10;
+  box-shadow: var(--shadow-xs);
+}
+.map-legend span { display: flex; align-items: center; gap: 5px; }
+
+.ldot { width: 9px; height: 9px; border-radius: 50%; }
+.ldot-mapped { background: #f59e0b; }
+.ldot-neighbor { background: #3b82f6; }
+.ldot-hotspot { background: #ef4444; }
+
+.graph-empty {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  color: var(--text-muted);
+  text-align: center;
+  padding: 48px;
+}
+.graph-empty h3 { font-size: 18px; font-weight: 700; color: var(--text-secondary); }
+.graph-empty p { font-size: 13px; max-width: 280px; }
+
+.empty-state-logo { width: 64px; height: 64px; border-radius: 12px; object-fit: cover; opacity: 0.85; margin-bottom: 8px; }

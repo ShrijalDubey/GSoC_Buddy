@@ -232,6 +232,13 @@ def github_callback_endpoint(code: str, response: Response):
                 (user_id, login, avatar_url, name, email, encrypted_token, now, now)
             )
             
+    # Derive skill profile from GitHub metadata
+    try:
+        from backend.services.personalization import derive_github_profile
+        derive_github_profile(user_id, access_token)
+    except Exception as e:
+        logger.error(f"Failed to derive user profile: {e}", exc_info=True)
+
     # Redirect back to the frontend application
     redirect_resp = RedirectResponse(url="http://127.0.0.1:5173/")
     set_session_cookie(redirect_resp, user_id)
@@ -269,6 +276,87 @@ def logout_endpoint(response: Response):
     """
     clear_session_cookie(response)
     return {"status": "logged_out"}
+
+
+class UserProfileUpdateRequest(BaseModel):
+    manual_languages: list[str]
+    manual_topics: list[str]
+    manual_files: list[str]
+
+
+@app.get("/api/user/profile")
+def get_user_profile_endpoint(request: Request):
+    """
+    Retrieves the current authenticated user's skill and customization profile.
+    """
+    import json
+    user_id = get_session_user_id(request)
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+
+    with get_db_connection() as conn:
+        profile = conn.execute(
+            """
+            SELECT languages, topics, manual_languages, manual_topics, manual_files
+            FROM user_profiles WHERE user_id = ?
+            """,
+            (user_id,)
+        ).fetchone()
+
+    if not profile:
+        return {
+            "languages": [],
+            "topics": [],
+            "manual_languages": [],
+            "manual_topics": [],
+            "manual_files": []
+        }
+
+    return {
+        "languages": json.loads(profile.languages or "[]"),
+        "topics": json.loads(profile.topics or "[]"),
+        "manual_languages": json.loads(profile.manual_languages or "[]"),
+        "manual_topics": json.loads(profile.manual_topics or "[]"),
+        "manual_files": json.loads(profile.manual_files or "[]")
+    }
+
+
+@app.post("/api/user/profile")
+def update_user_profile_endpoint(payload: UserProfileUpdateRequest, request: Request):
+    """
+    Updates the manually specified overrides in the user's personalization profile.
+    """
+    import json
+    user_id = get_session_user_id(request)
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+
+    now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    man_langs = json.dumps(payload.manual_languages)
+    man_topics = json.dumps(payload.manual_topics)
+    man_files = json.dumps(payload.manual_files)
+
+    with get_db_connection() as conn:
+        existing = conn.execute("SELECT user_id FROM user_profiles WHERE user_id = ?", (user_id,)).fetchone()
+        if existing:
+            conn.execute(
+                """
+                UPDATE user_profiles 
+                SET manual_languages = ?, manual_topics = ?, manual_files = ?, updated_at = ?
+                WHERE user_id = ?
+                """,
+                (man_langs, man_topics, man_files, now, user_id)
+            )
+        else:
+            conn.execute(
+                """
+                INSERT INTO user_profiles (user_id, languages, topics, manual_languages, manual_topics, manual_files, created_at, updated_at)
+                VALUES (?, '[]', '[]', ?, ?, ?, ?, ?)
+                """,
+                (user_id, man_langs, man_topics, man_files, now, now)
+            )
+
+    return {"status": "ok"}
 
 @app.post("/api/repos", response_model=Repository)
 def ingest_repo_endpoint(payload: RepoIngestRequest):
@@ -333,10 +421,11 @@ def get_repo_graph_endpoint(id: int):
     return {"nodes": nodes, "edges": edges}
 
 @app.get("/api/repos/{id}/issues")
-def get_repo_issues_endpoint(id: int):
+def get_repo_issues_endpoint(id: int, request: Request):
     """
     Returns all open issues for a repository, including difficulty classification,
     first-PR confidence, staleness, and issue→file mappings with matched_terms.
+    If authenticated, returns personalized score and match reasons.
     """
     logger.info(f"Received request for repository issues (ID: {id})")
 
@@ -345,7 +434,45 @@ def get_repo_issues_endpoint(id: int):
         if not repo:
             raise HTTPException(status_code=404, detail="Repository not found")
 
-    return get_issues_with_mappings(id)
+    issues_list = get_issues_with_mappings(id)
+
+    # Personalization scoring if user is logged in
+    user_id = get_session_user_id(request)
+    if user_id:
+        import json
+        with get_db_connection() as conn:
+            profile_row = conn.execute(
+                """
+                SELECT languages, topics, manual_languages, manual_topics, manual_files
+                FROM user_profiles WHERE user_id = ?
+                """,
+                (user_id,)
+            ).fetchone()
+            
+        if profile_row:
+            profile = {
+                "languages": json.loads(profile_row.languages or "[]"),
+                "topics": json.loads(profile_row.topics or "[]"),
+                "manual_languages": json.loads(profile_row.manual_languages or "[]"),
+                "manual_topics": json.loads(profile_row.manual_topics or "[]"),
+                "manual_files": json.loads(profile_row.manual_files or "[]")
+            }
+            
+            from backend.services.personalization import calculate_personalized_score
+            for iss in issues_list:
+                score, reasons = calculate_personalized_score(iss, profile)
+                iss["personalized_score"] = score
+                iss["match_reasons"] = reasons
+        else:
+            for iss in issues_list:
+                iss["personalized_score"] = iss.get("first_pr_confidence", 0.0)
+                iss["match_reasons"] = []
+    else:
+        for iss in issues_list:
+            iss["personalized_score"] = iss.get("first_pr_confidence", 0.0)
+            iss["match_reasons"] = []
+
+    return issues_list
 
 @app.post("/api/mappings/{issue_id}/feedback")
 def submit_mapping_feedback_endpoint(issue_id: int, payload: MappingFeedbackRequest, request: Request):

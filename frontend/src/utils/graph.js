@@ -41,7 +41,7 @@ export function buildGraphPayload(graph, highlight) {
           : isNeighbor
             ? "#2563eb" // blue-600
             : moduleColor(node.module),
-        opacity: isDimmed ? 0.08 : isMapped ? 1.0 : isNeighbor ? 0.95 : 0.85,
+        opacity: isDimmed ? 0.12 : isMapped ? 1.0 : isNeighbor ? 0.95 : 0.85,
         isMapped,
         isNeighbor,
         isDimmed,
@@ -56,9 +56,9 @@ export function buildGraphPayload(graph, highlight) {
         if (sMapped && tMapped) {
           opacity = 0.85;
         } else if (sMapped || tMapped) {
-          opacity = 0.2;
+          opacity = 0.15;
         } else {
-          opacity = 0.04;
+          opacity = 0.02;
         }
       }
       return {
@@ -71,10 +71,10 @@ export function buildGraphPayload(graph, highlight) {
   };
 }
 
-export function computeHighlightSets(selectedIssue, graph) {
-  const mapped = new Set((selectedIssue?.mappings || []).map((m) => m.file_path));
-  if (!mapped.size) return { mapped, neighbors: new Set() };
-
+// Built once per graph load (not per issue selection) — O(edges) instead of
+// rebuilding the adjacency map on every click, which matters once repos have
+// thousands of edges.
+export function buildAdjacency(graph) {
   const adjacency = new Map();
   for (const edge of graph.edges) {
     if (!adjacency.has(edge.source)) adjacency.set(edge.source, new Set());
@@ -82,6 +82,12 @@ export function computeHighlightSets(selectedIssue, graph) {
     adjacency.get(edge.source).add(edge.target);
     adjacency.get(edge.target).add(edge.source);
   }
+  return adjacency;
+}
+
+export function computeHighlightSets(selectedIssue, adjacency) {
+  const mapped = new Set((selectedIssue?.mappings || []).map((m) => m.file_path));
+  if (!mapped.size) return { mapped, neighbors: new Set() };
 
   const neighbors = new Set();
   for (const path of mapped) {
@@ -94,7 +100,7 @@ export function computeHighlightSets(selectedIssue, graph) {
 }
 
 export function describeBlastRadius(selectedIssue, graph) {
-  const { mapped, neighbors } = computeHighlightSets(selectedIssue, graph);
+  const { mapped, neighbors } = computeHighlightSets(selectedIssue, buildAdjacency(graph));
   if (!mapped.size) return null;
 
   const modules = new Set();

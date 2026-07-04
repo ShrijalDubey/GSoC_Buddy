@@ -1,0 +1,155 @@
+.profile-tab {
+  padding: 16px;
+  overflow-y: auto;
+  height: 100%;
+}
+
+.profile-header {
+  margin-bottom: 20px;
+}
+
+.profile-header .section-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 4px;
+}
+
+.profile-header .section-desc {
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.profile-section h4.section-subtitle {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 12px;
+}
+
+.skills-group h5, .manual-group h5 {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.empty-text {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.badge-cloud {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.badge-derived {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+
+.badge-manual {
+  background: var(--green-100);
+  border: 1px solid var(--green-200);
+  color: var(--accent-darker);
+}
+
+.badge-manual .icon-remove {
+  cursor: pointer;
+  opacity: 0.7;
+  transition: opacity 0.18s;
+}
+
+.badge-manual .icon-remove:hover {
+  opacity: 1;
+  color: #ef4444;
+}
+
+.manual-input-row {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.manual-input-row input {
+  flex: 1;
+  background: var(--bg-tint);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 6px 10px;
+  font-size: 12px;
+  color: var(--text-primary);
+  outline: none;
+  transition: border-color 0.18s;
+}
+
+.manual-input-row input:focus {
+  border-color: var(--text-accent);
+}
+
+.btn-add-manual {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.18s;
+}
+
+.btn-add-manual:hover {
+  border-color: var(--text-accent);
+  color: var(--text-accent);
+  background: var(--green-100);
+}
+
+.btn-save-profile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  padding: 10px;
+  background: var(--accent-gradient);
+  color: white;
+  border: 1px solid var(--accent-dark);
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(34, 197, 94, 0.25);
+  transition: opacity 0.18s, transform 0.18s;
+}
+
+.btn-save-profile:hover {
+  opacity: 0.95;
+  transform: translateY(-1px);
+}
+
+.btn-save-profile:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
