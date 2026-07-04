@@ -62,6 +62,7 @@ export default function LeftPanel({ panelOpen, setPanelOpen, tab, setTab, onStar
           <DetailTab
             selectedIssue={tabProps.selectedIssue} graph={tabProps.graph} busy={tabProps.busy}
             onExplain={tabProps.onExplain} onFeedback={tabProps.onFeedback} onFocusFile={tabProps.onFocusFile}
+            activeRepo={tabProps.activeRepo} user={user}
           />
         )}
         {tab === "health" && <HealthTab health={tabProps.health} />}

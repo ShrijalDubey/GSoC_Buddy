@@ -158,6 +158,20 @@ class DBUserProfile(Base):
     updated_at = Column(String(50), nullable=False)
 
 
+class DBIssueClaim(Base):
+    """Tracks which user has claimed which issue (Phase 6 contributor workflow)."""
+    __tablename__ = 'issue_claims'
+    
+    issue_id = Column(BigInteger, nullable=False)
+    user_id  = Column(BigInteger, ForeignKey('users.id', ondelete='CASCADE'), nullable=False)
+    repo_id  = Column(Integer, ForeignKey('repositories.id', ondelete='CASCADE'), nullable=False)
+    claimed_at = Column(String(50), nullable=False)
+    
+    __table_args__ = (
+        PrimaryKeyConstraint('issue_id', 'user_id'),
+    )
+
+
 # ── SQLite Compatibility Wrappers for PostgreSQL ──
 
 class PostgresRow(dict):

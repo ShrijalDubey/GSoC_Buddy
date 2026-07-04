@@ -550,6 +550,118 @@ def submit_mapping_feedback_endpoint(issue_id: int, payload: MappingFeedbackRequ
     logger.info(f"Mapping feedback recorded: issue={issue_id}, file={payload.file_path}, type={payload.feedback_type}")
     return {"status": "ok", "issue_id": issue_id, "file_path": payload.file_path, "feedback_type": payload.feedback_type}
 
+
+# ── Phase 6: Contributor workflow endpoints ───────────────────────────────────
+
+@app.post("/api/issues/{issue_id}/claim")
+def claim_issue_endpoint(issue_id: int, request: Request):
+    """
+    Authenticates user and marks an issue as claimed by them.
+    Claim is stored in issue_claims table.
+    """
+    user_id = get_session_user_id(request)
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Authentication required to claim issues")
+
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc).isoformat()
+
+    with get_db_connection() as conn:
+        issue_row = conn.execute("SELECT repo_id FROM issues WHERE id = ?", (issue_id,)).fetchone()
+        if not issue_row:
+            raise HTTPException(status_code=404, detail="Issue not found")
+        repo_id = issue_row["repo_id"]
+
+        conn.execute(
+            """INSERT INTO issue_claims (issue_id, user_id, repo_id, claimed_at)
+               VALUES (?, ?, ?, ?)
+               ON CONFLICT(issue_id, user_id) DO NOTHING""",
+            (issue_id, user_id, repo_id, now)
+        )
+
+    logger.info(f"User {user_id} claimed issue {issue_id}")
+    return {"status": "claimed", "issue_id": issue_id, "user_id": user_id}
+
+
+@app.delete("/api/issues/{issue_id}/claim")
+def unclaim_issue_endpoint(issue_id: int, request: Request):
+    """Remove a claim on an issue by the current user."""
+    user_id = get_session_user_id(request)
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
+    with get_db_connection() as conn:
+        conn.execute(
+            "DELETE FROM issue_claims WHERE issue_id = ? AND user_id = ?",
+            (issue_id, user_id)
+        )
+
+    return {"status": "unclaimed", "issue_id": issue_id}
+
+
+@app.get("/api/user/claims")
+def get_user_claims_endpoint(request: Request):
+    """Returns all issue IDs claimed by the current authenticated user."""
+    user_id = get_session_user_id(request)
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
+    with get_db_connection() as conn:
+        rows = conn.execute(
+            "SELECT issue_id, repo_id, claimed_at FROM issue_claims WHERE user_id = ? ORDER BY claimed_at DESC",
+            (user_id,)
+        ).fetchall()
+
+    return {"claims": [dict(r) for r in rows]}
+
+
+def _slugify_title(title: str) -> str:
+    """Convert an issue title to a git-safe branch slug."""
+    import re
+    slug = title.lower()
+    slug = re.sub(r"[^a-z0-9\s-]", "", slug)
+    slug = re.sub(r"[\s]+", "-", slug.strip())
+    slug = re.sub(r"-+", "-", slug)
+    return slug[:60].rstrip("-")
+
+
+@app.get("/api/issues/{issue_id}/branch-name")
+def get_branch_name_endpoint(issue_id: int):
+    """
+    Returns a suggested git branch name and commit message for an issue.
+    Format: fix/<number>-<slug> or feat/<number>-<slug>
+    """
+    with get_db_connection() as conn:
+        row = conn.execute(
+            "SELECT number, title, labels FROM issues WHERE id = ?", (issue_id,)
+        ).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Issue not found")
+
+    import json
+    number = row["number"]
+    title  = row["title"]
+    labels_raw = row["labels"] or "[]"
+    try:
+        labels = json.loads(labels_raw) if isinstance(labels_raw, str) else labels_raw
+    except Exception:
+        labels = []
+
+    labels_lower = [l.lower() if isinstance(l, str) else l.get("name", "").lower() for l in labels]
+    prefix = "feat" if any(k in " ".join(labels_lower) for k in ["feature", "enhancement", "improvement"]) else "fix"
+
+    slug = _slugify_title(title)
+    branch_name = f"{prefix}/#{number}-{slug}"
+    commit_msg  = f"{prefix}: {title} (#{number})"
+
+    return {
+        "branch_name": branch_name,
+        "commit_message": commit_msg,
+        "issue_number": number,
+        "issue_title": title,
+    }
+
+
 @app.post("/api/issues/{issue_id}/explain")
 def explain_issue_endpoint(issue_id: int, payload: ExplainIssueRequest = ExplainIssueRequest()):
     """

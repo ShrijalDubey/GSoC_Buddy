@@ -60,10 +60,10 @@
 - [ ] **Verify:** groupings and estimates render correctly on a real repo
 
 ### Phase 6 — Contributor workflow
-- [ ] "Claim" an issue tied to authenticated user
-- [ ] Branch name + commit message generator from issue title
-- [ ] "Open in GitHub Codespaces" + "copy clone command" buttons
-- [ ] **Verify:** claim state persists across sessions for a logged-in user
+- [x] "Claim" an issue tied to authenticated user
+- [x] Branch name + commit message generator from issue title
+- [x] "Open in GitHub Codespaces" + "copy clone command" buttons
+- [x] **Verify:** claim state persists across sessions for a logged-in user
 
 ### Phase 8 — Reliability & ops
 - [ ] Background job + progress endpoint for ingest, replacing blocking spinner with real stages

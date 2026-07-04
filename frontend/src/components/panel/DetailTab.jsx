@@ -1,4 +1,5 @@
-import { AlignLeft, MapPin, Zap, Bot, ThumbsUp, ThumbsDown, Calendar, MessageSquare, User, Tag } from "lucide-react";
+import { useState, useEffect } from "react";
+import { AlignLeft, MapPin, Zap, Bot, ThumbsUp, ThumbsDown, Calendar, MessageSquare, User, Tag, GitBranch, Clipboard, Check, ExternalLink, Bookmark, BookmarkCheck } from "lucide-react";
 import { SafeText } from "../../utils/SafeText";
 import { describeBlastRadius } from "../../utils/graph";
 
@@ -13,7 +14,49 @@ function formatDate(dateStr) {
   }
 }
 
-export default function DetailTab({ selectedIssue, graph, busy, onExplain, onFeedback, onFocusFile }) {
+export default function DetailTab({ selectedIssue, graph, busy, onExplain, onFeedback, onFocusFile, activeRepo, user }) {
+  const [claimed, setClaimed] = useState(false);
+  const [branchInfo, setBranchInfo] = useState(null);
+  const [copied, setCopied] = useState(null); // 'branch' | 'commit' | 'clone'
+  const [claimBusy, setClaimBusy] = useState(false);
+
+  // Fetch branch name suggestion when issue changes
+  useEffect(() => {
+    if (!selectedIssue) { setBranchInfo(null); return; }
+    fetch(`/api/issues/${selectedIssue.id}/branch-name`)
+      .then((r) => r.ok ? r.json() : null)
+      .then((d) => setBranchInfo(d))
+      .catch(() => {});
+  }, [selectedIssue?.id]);
+
+  // Check if user has claimed this issue
+  useEffect(() => {
+    if (!user || !selectedIssue) { setClaimed(false); return; }
+    fetch("/api/user/claims")
+      .then((r) => r.ok ? r.json() : null)
+      .then((d) => {
+        if (d?.claims) setClaimed(d.claims.some((c) => c.issue_id === selectedIssue.id));
+      })
+      .catch(() => {});
+  }, [user, selectedIssue?.id]);
+
+  function copyText(text, key) {
+    navigator.clipboard.writeText(text).then(() => {
+      setCopied(key);
+      setTimeout(() => setCopied(null), 2000);
+    });
+  }
+
+  async function handleClaim() {
+    if (!user || !selectedIssue) return;
+    setClaimBusy(true);
+    try {
+      const method = claimed ? "DELETE" : "POST";
+      const r = await fetch(`/api/issues/${selectedIssue.id}/claim`, { method });
+      if (r.ok) setClaimed(!claimed);
+    } catch (e) {}
+    setClaimBusy(false);
+  }
   if (!selectedIssue) {
     return (
       <div className="empty-state">
@@ -27,6 +70,13 @@ export default function DetailTab({ selectedIssue, graph, busy, onExplain, onFee
   const blast = describeBlastRadius(selectedIssue, graph);
   const formattedCreated = formatDate(selectedIssue.created_at);
   const formattedUpdated = formatDate(selectedIssue.updated_at);
+
+  const ghBase = activeRepo
+    ? `https://github.com/${activeRepo.owner}/${activeRepo.repo}`
+    : null;
+  const issueUrl     = ghBase ? `${ghBase}/issues/${selectedIssue.number}` : null;
+  const codespacesUrl = ghBase ? `https://codespaces.new/${activeRepo.owner}/${activeRepo.repo}` : null;
+  const cloneCmd     = activeRepo ? `git clone https://github.com/${activeRepo.owner}/${activeRepo.repo}.git` : null;
 
   return (
     <div className="detail-section">
@@ -83,6 +133,66 @@ export default function DetailTab({ selectedIssue, graph, busy, onExplain, onFee
               </span>
             ))}
           </div>
+        </div>
+      )}
+
+      {/* ── Phase 6: Contributor workflow ── */}
+      <div className="detail-meta-section contributor-row" style={{ marginTop: 14 }}>
+
+        {/* Claim button */}
+        {user && (
+          <button
+            className={`cw-btn${claimed ? " cw-btn-claimed" : ""}`}
+            onClick={handleClaim}
+            disabled={claimBusy}
+            title={claimed ? "Unclaim this issue" : "Claim this issue"}
+          >
+            {claimed ? <BookmarkCheck size={13} /> : <Bookmark size={13} />}
+            {claimed ? "Claimed" : "Claim Issue"}
+          </button>
+        )}
+
+        {/* Open on GitHub */}
+        {issueUrl && (
+          <a className="cw-btn cw-btn-ghost" href={issueUrl} target="_blank" rel="noopener noreferrer">
+            <ExternalLink size={13} /> GitHub
+          </a>
+        )}
+
+        {/* GitHub Codespaces */}
+        {codespacesUrl && (
+          <a className="cw-btn cw-btn-ghost" href={codespacesUrl} target="_blank" rel="noopener noreferrer">
+            <ExternalLink size={13} /> Codespaces
+          </a>
+        )}
+      </div>
+
+      {/* Branch name + commit message */}
+      {branchInfo && (
+        <div className="cw-branch-card">
+          <div className="cwb-row">
+            <div className="cwb-label"><GitBranch size={11} /> Branch</div>
+            <code className="cwb-code">{branchInfo.branch_name}</code>
+            <button className="cwb-copy" onClick={() => copyText(branchInfo.branch_name, "branch")} title="Copy branch name">
+              {copied === "branch" ? <Check size={11} /> : <Clipboard size={11} />}
+            </button>
+          </div>
+          <div className="cwb-row">
+            <div className="cwb-label"><GitBranch size={11} /> Commit</div>
+            <code className="cwb-code">{branchInfo.commit_message}</code>
+            <button className="cwb-copy" onClick={() => copyText(branchInfo.commit_message, "commit")} title="Copy commit message">
+              {copied === "commit" ? <Check size={11} /> : <Clipboard size={11} />}
+            </button>
+          </div>
+          {cloneCmd && (
+            <div className="cwb-row">
+              <div className="cwb-label">Clone</div>
+              <code className="cwb-code">{cloneCmd}</code>
+              <button className="cwb-copy" onClick={() => copyText(cloneCmd, "clone")} title="Copy clone command">
+                {copied === "clone" ? <Check size={11} /> : <Clipboard size={11} />}
+              </button>
+            </div>
+          )}
         </div>
       )}
 
