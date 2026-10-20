@@ -5,6 +5,7 @@ import RepoGraph2D from "../components/graph/RepoGraph2D";
 import Toast from "../components/ui/Toast";
 import ExplainRepoModal from "../components/ui/ExplainRepoModal";
 import AccountModal from "../components/ui/AccountModal";
+import OnboardingModal from "../components/ui/OnboardingModal";
 import OrgDetailView from "../components/orgs/OrgDetailView";
 import IntroGuideView from "../components/views/IntroGuideView";
 import RepoOverviewView from "../components/views/RepoOverviewView";
@@ -20,6 +21,7 @@ import "../styles/health.css";
 import "../styles/loading.css";
 import "../styles/toast.css";
 import "../styles/profile.css";
+import "../styles/onboarding.css";
 
 const DIFF_ORDER = { easy: 0, medium: 1, hard: 2 };
 
@@ -54,6 +56,8 @@ export default function AppPage() {
 
   // Account modal: null | "claims" | "profile"
   const [accountModal, setAccountModal] = useState(null);
+  // First-time contributor onboarding modal
+  const [showOnboarding, setShowOnboarding] = useState(false);
 
   const [colorMode, setColorMode] = useState("module");
   const [q, setQ] = useState("");
@@ -118,6 +122,19 @@ export default function AppPage() {
       }
     } catch (e) {
       console.warn("Failed to load preferences from Postgres", e);
+    }
+
+    // 3. Check Contributor Profile & Onboarding Status
+    try {
+      const profRes = await fetch("/api/user/profile", { credentials: "include" });
+      if (profRes.ok) {
+        const profData = await profRes.json();
+        if (!profData.onboarding_completed) {
+          setShowOnboarding(true);
+        }
+      }
+    } catch (e) {
+      console.warn("Failed to check onboarding status", e);
     }
   }, []);
 
@@ -696,6 +713,8 @@ export default function AppPage() {
                     activeRepo={activeRepo}
                     user={user}
                     onSelectIssue={selectIssue}
+                    onExplainRepo={handleExplainRepo}
+                    explaining={busy === "explain-repo"}
                   />
                 </div>
               )}
@@ -769,6 +788,17 @@ export default function AppPage() {
         activeRepo={activeRepo}
         onOpenClaim={handleOpenClaim}
         onMockLogin={handleMockLogin}
+      />
+
+      {/* First-Time Contributor Onboarding Modal */}
+      <OnboardingModal
+        open={showOnboarding}
+        onClose={() => setShowOnboarding(false)}
+        onComplete={() => {
+          setShowOnboarding(false);
+          flash("Your preferences have been saved");
+        }}
+        user={user}
       />
     </div>
   );

@@ -150,6 +150,31 @@ def calculate_personalized_score(issue: dict, profile: dict) -> tuple[float, lis
     if matched_paths:
         boost += 0.4
         reasons.append("Matches preferred files")
+
+    # 4. Check domain & role match bonuses
+    user_domains = set([d.lower() for d in profile.get("domains", [])])
+    if user_domains:
+        matched_doms = []
+        for dom in user_domains:
+            if any(dom in label for label in issue_labels_lower):
+                matched_doms.append(dom.title())
+        if matched_doms:
+            boost += 0.25
+            reasons.append(f"Matches domain: {', '.join(matched_doms)}")
+
+    user_roles = set([r.lower() for r in profile.get("roles", [])])
+    if "docs" in user_roles and any("doc" in l for l in issue_labels_lower):
+        boost += 0.2
+        reasons.append("Matches documentation role")
+    if "testing" in user_roles and any("test" in l for l in issue_labels_lower):
+        boost += 0.2
+        reasons.append("Matches testing role")
+
+    # 5. Check experience alignment
+    exp = profile.get("experience", "beginner").lower()
+    if exp == "beginner" and issue.get("difficulty") == "easy":
+        boost += 0.15
+        reasons.append("Beginner-friendly issue")
         
     base_score = float(issue.get("first_pr_confidence") or 0.0)
     # Balanced blend: 75% base confidence + 25% personal match boost (capped at 1.0)

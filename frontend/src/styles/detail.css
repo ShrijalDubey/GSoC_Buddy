@@ -1,4 +1,70 @@
 .issue-big-header { margin-bottom: 16px; }
+
+/* ── Repository Context Bar & Explain Repo Button inside Detail View ── */
+.detail-repo-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  margin-bottom: 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-xs);
+  flex-wrap: wrap;
+}
+
+.drb-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.drb-repo-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.drb-sep {
+  color: var(--border-strong);
+  font-size: 11px;
+}
+
+.drb-meta {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.btn-explain-repo-detail {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  background: var(--gsoc-yellow);
+  color: #0F172A;
+  border: 1px solid var(--gsoc-yellow-hover);
+  border-radius: var(--radius-sm);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  box-shadow: var(--shadow-xs);
+}
+
+.btn-explain-repo-detail:hover:not(:disabled) {
+  background: var(--gsoc-yellow-hover);
+  color: #FFFFFF;
+  transform: translateY(-1px);
+}
+
+.btn-explain-repo-detail:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
 .ibh-num { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text-muted); margin-bottom: 4px; }
 .ibh-title { font-size: 17px; font-weight: 700; color: var(--text-primary); line-height: 1.3; margin-bottom: 8px; }
 .badge-row { display: flex; gap: 5px; flex-wrap: wrap; }

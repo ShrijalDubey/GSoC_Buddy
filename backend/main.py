@@ -421,15 +421,23 @@ def mock_login_endpoint(response: Response, login: Optional[str] = None):
 
 
 class UserProfileUpdateRequest(BaseModel):
-    manual_languages: list[str]
-    manual_topics: list[str]
-    manual_files: list[str]
+    manual_languages: Optional[list[str]] = None
+    manual_topics: Optional[list[str]] = None
+    manual_files: Optional[list[str]] = None
+    domains: Optional[list[str]] = None
+    experience: Optional[str] = None
+    goal: Optional[str] = None
+    hours_per_week: Optional[str] = None
+    timeline: Optional[str] = None
+    org_size: Optional[str] = None
+    roles: Optional[list[str]] = None
+    onboarding_completed: Optional[bool] = None
 
 
 @app.get("/api/user/profile")
 def get_user_profile_endpoint(request: Request):
     """
-    Retrieves the current authenticated user's skill and customization profile.
+    Retrieves the current authenticated user's skill, preference and customization profile.
     """
     import json
     user_id = get_session_user_id(request)
@@ -439,7 +447,8 @@ def get_user_profile_endpoint(request: Request):
     with get_db_connection() as conn:
         profile = conn.execute(
             """
-            SELECT languages, topics, manual_languages, manual_topics, manual_files
+            SELECT languages, topics, manual_languages, manual_topics, manual_files,
+                   domains, experience, goal, hours_per_week, timeline, org_size, roles, onboarding_completed
             FROM user_profiles WHERE user_id = ?
             """,
             (user_id,)
@@ -451,7 +460,15 @@ def get_user_profile_endpoint(request: Request):
             "topics": [],
             "manual_languages": [],
             "manual_topics": [],
-            "manual_files": []
+            "manual_files": [],
+            "domains": [],
+            "experience": "beginner",
+            "goal": "gsoc",
+            "hours_per_week": "5-10",
+            "timeline": "3_months",
+            "org_size": "any",
+            "roles": ["code"],
+            "onboarding_completed": False
         }
 
     return {
@@ -459,14 +476,22 @@ def get_user_profile_endpoint(request: Request):
         "topics": json.loads(profile.topics or "[]"),
         "manual_languages": json.loads(profile.manual_languages or "[]"),
         "manual_topics": json.loads(profile.manual_topics or "[]"),
-        "manual_files": json.loads(profile.manual_files or "[]")
+        "manual_files": json.loads(profile.manual_files or "[]"),
+        "domains": json.loads(profile.domains or "[]"),
+        "experience": profile.experience or "beginner",
+        "goal": profile.goal or "gsoc",
+        "hours_per_week": profile.hours_per_week or "5-10",
+        "timeline": profile.timeline or "3_months",
+        "org_size": profile.org_size or "any",
+        "roles": json.loads(profile.roles or "[\"code\"]"),
+        "onboarding_completed": bool(profile.onboarding_completed)
     }
 
 
 @app.post("/api/user/profile")
 def update_user_profile_endpoint(payload: UserProfileUpdateRequest, request: Request):
     """
-    Updates the manually specified overrides in the user's personalization profile.
+    Updates the specified fields in the user's personalization and contributor profile.
     """
     import json
     user_id = get_session_user_id(request)
@@ -474,28 +499,51 @@ def update_user_profile_endpoint(payload: UserProfileUpdateRequest, request: Req
         raise HTTPException(status_code=401, detail="Not authenticated")
 
     now = datetime.datetime.now(datetime.timezone.utc).isoformat()
-    man_langs = json.dumps(payload.manual_languages)
-    man_topics = json.dumps(payload.manual_topics)
-    man_files = json.dumps(payload.manual_files)
 
     with get_db_connection() as conn:
-        existing = conn.execute("SELECT user_id FROM user_profiles WHERE user_id = ?", (user_id,)).fetchone()
+        existing = conn.execute(
+            """
+            SELECT manual_languages, manual_topics, manual_files,
+                   domains, experience, goal, hours_per_week, timeline, org_size, roles, onboarding_completed
+            FROM user_profiles WHERE user_id = ?
+            """,
+            (user_id,)
+        ).fetchone()
+
+        man_langs = json.dumps(payload.manual_languages) if payload.manual_languages is not None else (existing["manual_languages"] if existing and existing["manual_languages"] else "[]")
+        man_topics = json.dumps(payload.manual_topics) if payload.manual_topics is not None else (existing["manual_topics"] if existing and existing["manual_topics"] else "[]")
+        man_files = json.dumps(payload.manual_files) if payload.manual_files is not None else (existing["manual_files"] if existing and existing["manual_files"] else "[]")
+        doms = json.dumps(payload.domains) if payload.domains is not None else (existing["domains"] if existing and existing["domains"] else "[]")
+        exp = payload.experience if payload.experience is not None else (existing["experience"] if existing and existing["experience"] else "beginner")
+        goal = payload.goal if payload.goal is not None else (existing["goal"] if existing and existing["goal"] else "gsoc")
+        hrs = payload.hours_per_week if payload.hours_per_week is not None else (existing["hours_per_week"] if existing and existing["hours_per_week"] else "5-10")
+        tl = payload.timeline if payload.timeline is not None else (existing["timeline"] if existing and existing["timeline"] else "3_months")
+        org_sz = payload.org_size if payload.org_size is not None else (existing["org_size"] if existing and existing["org_size"] else "any")
+        roles = json.dumps(payload.roles) if payload.roles is not None else (existing["roles"] if existing and existing["roles"] else "[\"code\"]")
+        onboard = int(payload.onboarding_completed) if payload.onboarding_completed is not None else (int(existing["onboarding_completed"]) if existing and existing["onboarding_completed"] is not None else 0)
+
         if existing:
             conn.execute(
                 """
                 UPDATE user_profiles 
-                SET manual_languages = ?, manual_topics = ?, manual_files = ?, updated_at = ?
+                SET manual_languages = ?, manual_topics = ?, manual_files = ?,
+                    domains = ?, experience = ?, goal = ?, hours_per_week = ?, timeline = ?,
+                    org_size = ?, roles = ?, onboarding_completed = ?, updated_at = ?
                 WHERE user_id = ?
                 """,
-                (man_langs, man_topics, man_files, now, user_id)
+                (man_langs, man_topics, man_files, doms, exp, goal, hrs, tl, org_sz, roles, onboard, now, user_id)
             )
         else:
             conn.execute(
                 """
-                INSERT INTO user_profiles (user_id, languages, topics, manual_languages, manual_topics, manual_files, created_at, updated_at)
-                VALUES (?, '[]', '[]', ?, ?, ?, ?, ?)
+                INSERT INTO user_profiles (
+                    user_id, languages, topics, manual_languages, manual_topics, manual_files,
+                    domains, experience, goal, hours_per_week, timeline, org_size, roles, onboarding_completed,
+                    created_at, updated_at
+                )
+                VALUES (?, '[]', '[]', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (user_id, man_langs, man_topics, man_files, now, now)
+                (user_id, man_langs, man_topics, man_files, doms, exp, goal, hrs, tl, org_sz, roles, onboard, now, now)
             )
 
     return {"status": "ok"}

@@ -1,5 +1,21 @@
 import { useState, useEffect } from "react";
-import { AlignLeft, MapPin, Zap, Bot, Calendar, MessageSquare, User, Tag, GitBranch, Clipboard, Check, ExternalLink, Bookmark, BookmarkCheck } from "lucide-react";
+import {
+  AlignLeft,
+  MapPin,
+  Zap,
+  Bot,
+  Calendar,
+  MessageSquare,
+  User,
+  Tag,
+  GitBranch,
+  Clipboard,
+  Check,
+  ExternalLink,
+  Bookmark,
+  BookmarkCheck,
+  Sparkles,
+} from "lucide-react";
 import { SafeText } from "../../utils/SafeText";
 import { computeBlastImpactScore, describeBlastRadius } from "../../utils/graph";
 
@@ -14,7 +30,19 @@ function formatDate(dateStr) {
   }
 }
 
-export default function DetailTab({ selectedIssue, graph, busy, onExplain, onFeedback, onFocusFile, activeRepo, user, onSelectIssue }) {
+export default function DetailTab({
+  selectedIssue,
+  graph,
+  busy,
+  onExplain,
+  onFeedback,
+  onFocusFile,
+  activeRepo,
+  user,
+  onSelectIssue,
+  onExplainRepo,
+  explaining,
+}) {
   const [claimed, setClaimed] = useState(false);
   const [branchInfo, setBranchInfo] = useState(null);
   const [copied, setCopied] = useState(null); // 'branch' | 'commit' | 'clone'
@@ -57,11 +85,39 @@ export default function DetailTab({ selectedIssue, graph, busy, onExplain, onFee
     } catch (e) {}
     setClaimBusy(false);
   }
+
+  const renderRepoHeaderBar = () => {
+    if (!activeRepo || !onExplainRepo) return null;
+    return (
+      <div className="detail-repo-bar">
+        <div className="drb-left">
+          <GitBranch size={13} style={{ color: "var(--gsoc-yellow-active)" }} />
+          <span className="drb-repo-name">{activeRepo.owner}/{activeRepo.repo}</span>
+          <span className="drb-sep">·</span>
+          <span className="drb-meta">{graph?.nodes?.length || 0} files</span>
+        </div>
+        <button
+          type="button"
+          className="btn-explain-repo-detail"
+          onClick={onExplainRepo}
+          disabled={explaining}
+          title="Explain repository architecture, tech stack & entry points with AI"
+        >
+          <Sparkles size={12} className={explaining ? "spin-icon" : ""} />
+          <span>{explaining ? "Analyzing..." : "Explain Repo Architecture"}</span>
+        </button>
+      </div>
+    );
+  };
+
   if (!selectedIssue) {
     return (
-      <div className="empty-state">
-        <AlignLeft size={32} className="empty-state-icon" />
-        Select an issue from the Issues tab to see details.
+      <div className="detail-section">
+        {renderRepoHeaderBar()}
+        <div className="empty-state">
+          <AlignLeft size={32} className="empty-state-icon" />
+          Select an issue from the left panel to inspect details and AI triage.
+        </div>
       </div>
     );
   }
@@ -81,6 +137,8 @@ export default function DetailTab({ selectedIssue, graph, busy, onExplain, onFee
 
   return (
     <div className="detail-section">
+      {renderRepoHeaderBar()}
+
       {/* Title & Badge Header */}
       <div className="issue-big-header">
         <div className="ibh-num">Issue #{selectedIssue.number}</div>

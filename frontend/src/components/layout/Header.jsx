@@ -115,17 +115,6 @@ export default function Header({
       </div>
 
       <div className="header-actions">
-        {/* Explain Repo Button - GSoC Signature Yellow */}
-        <button
-          className="btn-header btn-explain-repo"
-          onClick={onExplainRepo}
-          disabled={!activeRepo || explaining}
-          title="Explain repository architecture, tech stack & entry points with AI"
-        >
-          <Sparkles size={13} className={explaining ? "spinning" : ""} />
-          <span>{explaining ? "Analyzing..." : "Explain Repo"}</span>
-        </button>
-
         {/* Grouped Export & Share Dropdown */}
         {activeRepo && (
           <div className="export-dropdown" ref={exportRef}>

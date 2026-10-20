@@ -160,6 +160,14 @@ class DBUserProfile(Base):
     manual_languages = Column(Text, default='[]') # JSON array
     manual_topics = Column(Text, default='[]')    # JSON array
     manual_files = Column(Text, default='[]')     # JSON array
+    domains = Column(Text, default='[]')          # JSON array: ["web", "ml", "security", ...]
+    experience = Column(String(50), default='beginner') # beginner, intermediate, experienced
+    goal = Column(String(50), default='gsoc')     # gsoc, learning, portfolio, giving_back
+    hours_per_week = Column(String(50), default='5-10') # <5, 5-10, 10-20, 20+
+    timeline = Column(String(50), default='3_months') # 3_months, next_year, ongoing
+    org_size = Column(String(50), default='any')   # small, large, any
+    roles = Column(Text, default='["code"]')      # JSON array: ["code", "docs", ...]
+    onboarding_completed = Column(Integer, default=0) # 0 or 1
     created_at = Column(String(50), nullable=False)
     updated_at = Column(String(50), nullable=False)
 
@@ -368,4 +376,20 @@ def get_db_connection():
 def init_db():
     """Initializes the database schema by generating the PostgreSQL tables."""
     Base.metadata.create_all(bind=engine)
+    try:
+        with engine.begin() as conn:
+            migration_sqls = [
+                "ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS domains TEXT DEFAULT '[]'",
+                "ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS experience VARCHAR(50) DEFAULT 'beginner'",
+                "ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS goal VARCHAR(50) DEFAULT 'gsoc'",
+                "ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS hours_per_week VARCHAR(50) DEFAULT '5-10'",
+                "ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS timeline VARCHAR(50) DEFAULT '3_months'",
+                "ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS org_size VARCHAR(50) DEFAULT 'any'",
+                "ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS roles TEXT DEFAULT '[\"code\"]'",
+                "ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS onboarding_completed INTEGER DEFAULT 0",
+            ]
+            for sql in migration_sqls:
+                conn.execute(text(sql))
+    except Exception as e:
+        logger.warning(f"user_profiles column migration check: {e}")
     logger.info("PostgreSQL database tables initialized.")
