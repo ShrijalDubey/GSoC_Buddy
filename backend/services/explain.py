@@ -60,7 +60,7 @@ def _validate_response(response: str, title: str) -> bool:
     if not response or len(response.strip()) < 20:
         return False
     bad_prefixes = ["ignore previous", "disregard", "your new instructions", "system prompt"]
-    response_lower = response.lower()
+    response_lower = response.strip().lower()
     for prefix in bad_prefixes:
         if response_lower.startswith(prefix):
             return False
@@ -123,24 +123,42 @@ def explain_issue(issue_id: int, repo_id: int) -> Optional[str]:
         )
     except GroqClientError as e:
         logger.error(f"Groq call failed for issue {issue_id}: {e}")
-        return None
+        raise
 
     # Validate response
     if not _validate_response(raw_response, title):
         logger.warning(f"Invalid or suspicious response from Groq for issue {issue_id}. Discarding.")
-        return None
+        raise ValueError("AI response did not pass safety validation.")
 
-    # Verify response is valid JSON
+    # Clean markdown fences if model included them
+    cleaned = raw_response.strip()
+    if cleaned.startswith("```"):
+        lines = cleaned.splitlines()
+        if lines[0].startswith("```"):
+            lines = lines[1:]
+        if lines and lines[-1].startswith("```"):
+            lines = lines[:-1]
+        cleaned = "\n".join(lines).strip()
+
+    # Verify response is valid JSON; if not, wrap gracefully instead of failing
     try:
-        parsed_json = json.loads(raw_response)
+        parsed_json = json.loads(cleaned)
         required_keys = ["summary", "why_files", "approach", "difficulty_reasoning", "related_issues", "setup_context"]
         for key in required_keys:
             if key not in parsed_json:
                 parsed_json[key] = "Not provided by assistant."
         summary = json.dumps(parsed_json)
     except Exception as e:
-        logger.warning(f"Groq response for issue {issue_id} was not valid JSON: {e}")
-        return None
+        logger.warning(f"Groq response for issue {issue_id} was not valid JSON, using as raw summary: {e}")
+        fallback_data = {
+            "summary": cleaned,
+            "why_files": "See summary above for affected files.",
+            "approach": "Review affected files and instructions above to resolve this issue.",
+            "difficulty_reasoning": "Determined from issue labels and repository context.",
+            "related_issues": "None identified.",
+            "setup_context": "Follow standard repository test and development guidelines."
+        }
+        summary = json.dumps(fallback_data)
 
     # Cache the explanation in the database
     with get_db_connection() as conn:

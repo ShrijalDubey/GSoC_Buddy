@@ -200,7 +200,15 @@ class LLMMapper(IssueFileMapper):
 
         try:
             raw = GroqClient().complete(system_prompt, user_content)
-            parsed = json.loads(raw)
+            cleaned = raw.strip()
+            if cleaned.startswith("```"):
+                lines = cleaned.splitlines()
+                if lines[0].startswith("```"):
+                    lines = lines[1:]
+                if lines and lines[-1].startswith("```"):
+                    lines = lines[:-1]
+                cleaned = "\n".join(lines).strip()
+            parsed = json.loads(cleaned)
         except (GroqClientError, json.JSONDecodeError, TypeError) as exc:
             logger.warning("LLM mapper failed, falling back to KeywordMapper: %s", exc)
             return KeywordMapper().map(issue, repo_vocab)

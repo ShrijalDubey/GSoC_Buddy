@@ -12,9 +12,10 @@ from backend.config import settings
 logger = logging.getLogger("meridian.groq_client")
 
 GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
-DEFAULT_MODEL = "llama-3.3-70b-versatile"
-MAX_TOKENS = 512
-TIMEOUT_SECONDS = 20
+DEFAULT_MODEL = getattr(settings, "groq_model", "openai/gpt-oss-120b")
+FALLBACK_MODEL = getattr(settings, "groq_fallback_model", "openai/gpt-oss-20b")
+MAX_TOKENS = 1500
+TIMEOUT_SECONDS = 30
 
 
 class GroqClientError(Exception):
@@ -28,24 +29,34 @@ class GroqClient:
 
     def _get_headers(self):
         if not self.api_key:
-            raise GroqClientError("GROQ_API_KEY is not configured.")
+            raise GroqClientError("GROQ_API_KEY is not configured in backend/.env")
         return {
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
         }
 
-    def complete(self, system_prompt: str, user_content: str, model: str = DEFAULT_MODEL, max_tokens: int = MAX_TOKENS, response_format: dict = None) -> str:
+    def complete(
+        self,
+        system_prompt: str,
+        user_content: str,
+        model: str = None,
+        max_tokens: int = MAX_TOKENS,
+        response_format: dict = None,
+    ) -> str:
         """
         Calls Groq chat completions with automatic retry (exponential backoff)
-        and model fallback on 429 Rate Limit error.
+        and model fallback on 429 Rate Limit error or 404 model not found error.
         user_content should already be delimited as DATA (caller's responsibility — 7.3).
         """
         import time
         import random
 
-        max_retries = 5
-        base_delay = 2.0
-        current_model = model
+        primary_model = model or getattr(settings, "groq_model", DEFAULT_MODEL)
+        fallback_model = getattr(settings, "groq_fallback_model", FALLBACK_MODEL)
+        current_model = primary_model
+
+        max_retries = 3
+        base_delay = 1.0
 
         for attempt in range(max_retries):
             payload = {
@@ -69,23 +80,29 @@ class GroqClient:
                 )
 
                 if resp.status_code == 429:
-                    retry_after = resp.headers.get("Retry-After")
-                    try:
-                        delay = float(retry_after) if retry_after else base_delay * (2 ** attempt) + random.uniform(0.1, 1.0)
-                    except ValueError:
-                        delay = base_delay * (2 ** attempt) + random.uniform(0.1, 1.0)
-
                     logger.warning(
-                        f"Groq 429 Rate Limit on model {current_model}. "
-                        f"Retrying in {delay:.2f}s (attempt {attempt + 1}/{max_retries})..."
+                        f"Groq 429 Rate Limit on model {current_model} (attempt {attempt + 1}/{max_retries})."
                     )
 
-                    # If we keep getting rate limited, fall back to a smaller, faster model
-                    if attempt >= 1 and current_model == DEFAULT_MODEL:
-                        current_model = "llama-3.1-8b-instant"
-                        logger.info(f"Fallback to model {current_model} to avoid rate limits.")
+                    # Immediately try fallback model if on primary model to avoid long rate limit waits
+                    if current_model != fallback_model:
+                        current_model = fallback_model
+                        logger.info(f"Switched immediately to fallback model {current_model}.")
+                        time.sleep(0.5)
+                        continue
+
+                    retry_after = resp.headers.get("Retry-After")
+                    try:
+                        delay = min(float(retry_after) if retry_after else base_delay * (2 ** attempt) + random.uniform(0.1, 0.5), 10.0)
+                    except ValueError:
+                        delay = min(base_delay * (2 ** attempt) + random.uniform(0.1, 0.5), 10.0)
 
                     time.sleep(delay)
+                    continue
+
+                if resp.status_code == 404 and current_model != fallback_model:
+                    logger.warning(f"Groq model {current_model} not found (404). Falling back to {fallback_model}.")
+                    current_model = fallback_model
                     continue
 
                 resp.raise_for_status()
@@ -95,12 +112,21 @@ class GroqClient:
             except requests.exceptions.HTTPError as e:
                 if e.response is not None and e.response.status_code == 429:
                     continue
-                logger.error(f"Groq HTTP error: {e.response.status_code if e.response is not None else 'unknown'} - {e.response.text if e.response is not None else str(e)}")
-                raise GroqClientError(f"Groq API error: {e.response.status_code if e.response is not None else 'unknown'}")
+                error_detail = ""
+                if e.response is not None:
+                    try:
+                        err_json = e.response.json()
+                        error_detail = err_json.get("error", {}).get("message", e.response.text)
+                    except Exception:
+                        error_detail = e.response.text
+                status_code = e.response.status_code if e.response is not None else "unknown"
+                logger.error(f"Groq HTTP error: {status_code} - {error_detail}")
+                raise GroqClientError(f"Groq API error ({status_code}): {error_detail or str(e)}")
+
             except requests.exceptions.RequestException as e:
                 # Retry on connection timeouts/network errors
-                delay = base_delay * (2 ** attempt) + random.uniform(0.1, 1.0)
+                delay = base_delay * (2 ** attempt) + random.uniform(0.1, 0.5)
                 logger.warning(f"Groq request failed: {e}. Retrying in {delay:.2f}s...")
                 time.sleep(delay)
 
-        raise GroqClientError("Groq call failed: rate limited or connection issues persisted after retries.")
+        raise GroqClientError("Groq call failed: rate limited or network issues persisted after retries.")

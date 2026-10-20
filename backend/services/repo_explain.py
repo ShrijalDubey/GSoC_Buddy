@@ -28,7 +28,7 @@ def _validate(text: str) -> bool:
     if not text or len(text.strip()) < 40:
         return False
     bad = ["ignore previous", "disregard", "your new instructions", "system prompt"]
-    low = text.lower()
+    low = text.strip().lower()
     return not any(low.startswith(b) for b in bad)
 
 
@@ -111,14 +111,24 @@ def explain_repo(repo_id: int, force_refresh: bool = False) -> Optional[str]:
 
     try:
         client = GroqClient()
-        summary = client.complete(SYSTEM_PROMPT, prompt)
+        summary = client.complete(SYSTEM_PROMPT, prompt, max_tokens=1500)
     except GroqClientError as e:
         logger.error(f"Groq call failed for repo explain {repo_id}: {e}")
-        return None
+        raise
+
+    cleaned = summary.strip()
+    if cleaned.startswith("```"):
+        lines = cleaned.splitlines()
+        if lines[0].startswith("```"):
+            lines = lines[1:]
+        if lines and lines[-1].startswith("```"):
+            lines = lines[:-1]
+        cleaned = "\n".join(lines).strip()
+    summary = cleaned
 
     if not _validate(summary):
         logger.warning(f"Invalid/suspicious repo-explain response for repo {repo_id}. Discarding.")
-        return None
+        raise ValueError("AI response did not pass safety validation.")
 
     with get_db_connection() as conn:
         conn.execute(

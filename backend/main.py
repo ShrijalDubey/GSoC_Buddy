@@ -781,7 +781,12 @@ def explain_issue_endpoint(issue_id: int, payload: ExplainIssueRequest = Explain
                 raise HTTPException(status_code=404, detail="Issue not found")
 
     from backend.services.explain import explain_issue
-    explanation = explain_issue(issue_id, repo_id)
+    try:
+        explanation = explain_issue(issue_id, repo_id)
+    except Exception as exc:
+        logger.error(f"Failed to generate explanation for issue {issue_id}: {exc}")
+        raise HTTPException(status_code=503, detail=str(exc) or "Explanation is unavailable")
+
     if not explanation:
         raise HTTPException(status_code=503, detail="Explanation is unavailable")
     return {"issue_id": issue_id, "repo_id": repo_id, "explanation": explanation}
@@ -798,7 +803,12 @@ def explain_repo_endpoint(id: int, payload: ExplainRepoRequest = ExplainRepoRequ
             raise HTTPException(status_code=404, detail="Repository not found")
 
     from backend.services.repo_explain import explain_repo
-    explanation = explain_repo(id, force_refresh=payload.force_refresh)
+    try:
+        explanation = explain_repo(id, force_refresh=payload.force_refresh)
+    except Exception as exc:
+        logger.error(f"Failed to generate explanation for repo {id}: {exc}")
+        raise HTTPException(status_code=503, detail=str(exc) or "Explanation is unavailable")
+
     if not explanation:
         raise HTTPException(status_code=503, detail="Explanation is unavailable")
     return {"repo_id": id, "explanation": explanation}

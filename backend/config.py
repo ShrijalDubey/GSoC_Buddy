@@ -12,6 +12,8 @@ _ENV_FILE = next((str(p) for p in _ENV_CANDIDATES if p.exists()), ".env")
 class Settings(BaseSettings):
     github_token: str = Field(default="", validation_alias="GITHUB_TOKEN")
     groq_api_key: str = Field(default="", validation_alias="GROQ_API_KEY")
+    groq_model: str = Field(default="openai/gpt-oss-120b", validation_alias="GROQ_MODEL")
+    groq_fallback_model: str = Field(default="openai/gpt-oss-20b", validation_alias="GROQ_FALLBACK_MODEL")
     mapper_backend: str = Field(default="keyword", validation_alias="MAPPER_BACKEND")
     allowed_origins: List[str] = Field(
         default=[
