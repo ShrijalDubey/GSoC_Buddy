@@ -1,49 +1,50 @@
 :root {
-  /* ── GSoC Brand Signature Colors (White, Black & Yellow) ── */
-  --gsoc-yellow: #FEBD17;       /* Signature GSoC Sun Yellow */
-  --gsoc-yellow-hover: #F4AF04;
-  --gsoc-yellow-active: #E5A100;
-  --gsoc-yellow-tint: #FFF9E6;  /* Soft amber yellow tint for selected cards */
-  --gsoc-yellow-border: #FCE187;
-  --gsoc-yellow-glow: rgba(254, 189, 23, 0.35);
+  /* ── GSoC Brand Signature Colors (Softened & Calibrated for Eye Comfort) ── */
+  --gsoc-yellow: #EAB308;       /* Soothing, refined warm gold (not blinding neon) */
+  --gsoc-yellow-hover: #D97706;
+  --gsoc-yellow-active: #B45309;
+  --gsoc-yellow-tint: #FEFCE8;  /* Soft warm amber tint for selected cards */
+  --gsoc-yellow-soft: rgba(234, 179, 8, 0.10);
+  --gsoc-yellow-border: rgba(234, 179, 8, 0.28);
+  --gsoc-yellow-glow: rgba(234, 179, 8, 0.18);
 
-  --gsoc-black: #1F1F1F;        /* Deep GSoC Charcoal/Black */
-  --gsoc-black-hover: #121212;
-  --gsoc-dark-surface: #262626;
+  --gsoc-black: #1E293B;        /* Deep, balanced Slate/Charcoal */
+  --gsoc-black-hover: #0F172A;
+  --gsoc-dark-surface: #242D3D;
 
-  /* Semantic surfaces — Pure White & Material Off-Whites */
-  --bg: #FFFFFF;
-  --bg-surface: #F8F9FA;        /* Clean Google Material surface */
-  --bg-subtle: #F1F3F4;
+  /* Semantic surfaces — Soft neutral off-whites (easy on the eyes) */
+  --bg: #F8F9FA;
+  --bg-surface: #FFFFFF;        /* Crisp card surface */
+  --bg-subtle: #F1F3F5;
   --bg-card: #FFFFFF;
-  --bg-tint: #FFFDF5;           /* Very subtle warm white tint */
-  --bg-hover: #F1F3F4;
+  --bg-tint: #FDFBF7;           /* Very subtle warm ivory tint */
+  --bg-hover: #EEF0F2;
 
   /* Borders & Dividers */
-  --border: #E0E2E6;
-  --border-strong: #C4C7CC;
-  --border-focus: #FEBD17;
-  --border-yellow: #F5C542;
+  --border: #E2E4E8;
+  --border-strong: #CBD0D8;
+  --border-focus: #D97706;
+  --border-yellow: rgba(234, 179, 8, 0.35);
 
-  /* Text hierarchy */
-  --text-primary: #1F1F1F;
-  --text-secondary: #4A4D52;
-  --text-muted: #74777F;
-  --text-accent: #B45309;       /* High-contrast accessible amber-brown on light */
-  --text-on-accent: #1F1F1F;    /* Bold black text on yellow */
+  /* Text hierarchy (Optimized readability and low eye fatigue) */
+  --text-primary: #1E293B;
+  --text-secondary: #475569;
+  --text-muted: #64748B;
+  --text-accent: #B45309;       /* Accessible amber-brown on light surfaces */
+  --text-on-accent: #0F172A;    /* Balanced dark slate text on gold accents */
   --text-on-dark: #FFFFFF;
 
   /* Accents */
-  --accent: #FEBD17;
-  --accent-dark: #F59E0B;
-  --accent-darker: #D97706;
+  --accent: #EAB308;
+  --accent-dark: #D97706;
+  --accent-darker: #B45309;
   --accent-light: #FEF3C7;
-  --accent-tint: #FFFBEB;
-  --accent-gradient: linear-gradient(135deg, #FEBD17, #F59E0B);
-  --accent-gradient-deep: linear-gradient(135deg, #F59E0B, #B45309);
+  --accent-tint: #FEFCE8;
+  --accent-gradient: linear-gradient(135deg, #F59E0B, #D97706);
+  --accent-gradient-deep: linear-gradient(135deg, #D97706, #92400E);
 
   /* Mapping highlights & Graph elements */
-  --mapped: #FEBD17;
+  --mapped: #EAB308;
   --neighbor: #2563EB;
   --hotspot: #DC2626;
 

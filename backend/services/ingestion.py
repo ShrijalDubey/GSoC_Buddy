@@ -2,6 +2,7 @@ import json
 import logging
 from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from backend.config import settings
 from backend.db import get_db_connection
 from backend.clients.github import GitHubClient
@@ -25,7 +26,24 @@ EXCLUDED_PATH_PARTS = {
     "node_modules",
     "target",
     "vendor",
+    "third_party",
+    "thirdparty",
+    "external",
+    "pods",
+    "testdata",
+    "fixtures",
+    "__snapshots__",
+    "generated",
+    "__generated__",
+    "site-packages",
+    ".yarn",
 }
+
+EXCLUDED_SUFFIXES = (
+    ".min.js", ".map", ".lock", ".snap", "_pb2.py", ".pb.go", "-lock.json",
+    ".png", ".jpg", ".jpeg", ".svg", ".gif", ".ico", ".woff", ".woff2", ".pdf",
+    ".zip", ".tar.gz", ".exe", ".dll", ".so", ".dylib", ".bin",
+)
 
 SOURCE_PRIORITY_DIRS = ("src/", "app/", "lib/", "backend/", "frontend/", "packages/", "components/")
 
@@ -68,7 +86,10 @@ def get_language_from_path(path: str) -> str:
     return mapping.get(ext, "Unknown")
 
 def should_keep_file(path: str) -> bool:
-    """Drops generated/dependency paths that slow ingestion and clutter the map."""
+    """Drops generated/dependency paths and binary assets that clutter the map."""
+    path_lower = path.lower()
+    if path_lower.endswith(EXCLUDED_SUFFIXES):
+        return False
     parts = {part.lower() for part in path.split("/")}
     return not parts.intersection(EXCLUDED_PATH_PARTS)
 
@@ -169,20 +190,26 @@ def ingest_repository(url: str, force_refresh: bool = False) -> Repository:
     logger.info(f"Fetching file tree for {owner}/{repo} (branch: {default_branch})...")
     tree_data = client.get_tree(owner, repo, default_branch)
     tree_items = tree_data.get("tree", [])
+    if tree_data.get("truncated"):
+        logger.warning(f"Git tree for {owner}/{repo} was truncated by GitHub API (>100,000 objects). Ingestion will proceed on all visible files.")
     
-    # 2. Filter for files (blobs) only and enforce size limit
+    # 2. Filter for files (blobs) only and enforce size limit based on analyzable code files
     files = [
         item for item in tree_items
         if item.get("type") == "blob" and should_keep_file(item.get("path", ""))
     ]
-    if len(files) > settings.max_repo_files:
+    code_files = [
+        f for f in files
+        if get_language_from_path(f.get("path", "")) in ("Python", "JavaScript", "TypeScript", "Go")
+    ]
+    if len(code_files) > settings.max_repo_files:
         raise ValueError(
-            f"Repository exceeds the size limit of {settings.max_repo_files} files (has {len(files)})."
+            f"Repository exceeds the size limit: found {len(code_files)} analyzable source files ({len(files)} total files, max allowed {settings.max_repo_files})."
         )
         
     ingested_time = datetime.now(timezone.utc).isoformat()
     
-    # 2.5. Fetch file contents outside database transaction to keep database locks brief
+    # 2.5. Fetch file contents outside database transaction in parallel using ThreadPoolExecutor
     file_contents = {}
     content_candidates = [
         f for f in files
@@ -197,28 +224,26 @@ def ingest_repository(url: str, force_refresh: bool = False) -> Repository:
     }
 
     logger.info(
-        "Fetching content for %s prioritized files outside database transaction...",
+        "Fetching content for %s prioritized files in parallel (up to 8 threads)...",
         len(content_fetch_paths),
     )
-    for f in files:
-        path = f["path"]
-        lang = get_language_from_path(path)
-        is_code = lang in ("Python", "JavaScript", "TypeScript", "Go")
-        is_guide = is_guideline_file(path)
-        
-        if (is_code or is_guide) and path in content_fetch_paths:
-            file_size = f.get("size", 0)
-            if file_size <= settings.max_file_content_bytes:
-                try:
-                    logger.info(f"Fetching content for: {path}")
-                    content = client.get_file(owner, repo, path, ref=default_branch)
-                    file_contents[path] = content
-                except Exception as e:
-                    logger.warning(f"Failed to fetch content for {path}: {e}")
-            else:
-                logger.info(f"Skipping content fetch for large file {path} ({file_size} bytes)")
+    def _fetch_file_content(path_to_fetch: str) -> tuple[str, Optional[str]]:
+        try:
+            cnt = client.get_file(owner, repo, path_to_fetch, ref=default_branch)
+            return path_to_fetch, cnt
+        except Exception as e:
+            logger.warning(f"Failed to fetch content for {path_to_fetch}: {e}")
+            return path_to_fetch, None
 
-    # 3. Save repo and files inside transaction
+    if content_fetch_paths:
+        with ThreadPoolExecutor(max_workers=min(8, len(content_fetch_paths))) as executor:
+            futures = [executor.submit(_fetch_file_content, p) for p in content_fetch_paths]
+            for fut in as_completed(futures):
+                p, content = fut.result()
+                if content:
+                    file_contents[p] = content
+
+    # 3. Save repo and files inside transaction with bulk inserts
     with get_db_connection() as conn:
         cursor = conn.cursor()
         
@@ -241,22 +266,26 @@ def ingest_repository(url: str, force_refresh: bool = False) -> Repository:
         )
         repo_id = cursor.lastrowid
         
-        logger.info("Caching %s files into database...", len(files))
-        for f in files:
-            path = f["path"]
-            module = get_module_name(path)
-            lang = get_language_from_path(path)
-            content = file_contents.get(path)
-            
-            cursor.execute(
-                """
-                INSERT INTO files (repo_id, path, module, language, content, centrality, open_issue_count)
-                VALUES (?, ?, ?, ?, ?, 0.0, 0)
-                """,
-                (repo_id, path, module, lang, content)
+        logger.info("Caching %s files in bulk into database...", len(files))
+        file_records = [
+            (
+                repo_id,
+                f["path"],
+                get_module_name(f["path"]),
+                get_language_from_path(f["path"]),
+                file_contents.get(f["path"])
             )
+            for f in files
+        ]
+        cursor.executemany(
+            """
+            INSERT INTO files (repo_id, path, module, language, content, centrality, open_issue_count)
+            VALUES (?, ?, ?, ?, ?, 0.0, 0)
+            """,
+            file_records
+        )
             
-        # 4. Fetch and save issues
+        # 4. Fetch and save issues in bulk
         ingest_issues(conn, repo_id, owner, repo)
         
     return Repository(
@@ -279,7 +308,7 @@ def ingest_issues(conn, repo_id: int, owner: str, repo: str):
     cursor.execute("DELETE FROM issues WHERE repo_id = ?", (repo_id,))
     
     pr_count = 0
-    issue_count = 0
+    issue_records = []
     
     for issue in issues:
         # Exclude Pull Requests (pull_request key is present on PR items in the issues payload)
@@ -308,7 +337,15 @@ def ingest_issues(conn, repo_id: int, owner: str, repo: str):
             comment_count=comment_count,
         )
         
-        cursor.execute(
+        issue_records.append((
+            repo_id, issue_id, number, title, body, json.dumps(labels), comment_count,
+            created_at, updated_at, json.dumps(assignees), diff_res.level,
+            diff_res.score, json.dumps(diff_res.reasons), diff_res.confidence,
+            reactions_count, author_association
+        ))
+        
+    if issue_records:
+        cursor.executemany(
             """
             INSERT INTO issues (
                 repo_id, id, number, title, body, labels, comment_count,
@@ -317,13 +354,7 @@ def ingest_issues(conn, repo_id: int, owner: str, repo: str):
                 reactions, author_association
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 0.0, ?, ?, ?, 2, ?, ?)
             """,
-            (
-                repo_id, issue_id, number, title, body, json.dumps(labels), comment_count,
-                created_at, updated_at, json.dumps(assignees), diff_res.level,
-                diff_res.score, json.dumps(diff_res.reasons), diff_res.confidence,
-                reactions_count, author_association
-            )
+            issue_records
         )
-        issue_count += 1
         
-    logger.info(f"Ingested {issue_count} issues (filtered out {pr_count} pull requests).")
+    logger.info(f"Ingested {len(issue_records)} issues (filtered out {pr_count} pull requests).")

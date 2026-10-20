@@ -19,30 +19,6 @@ export default function DetailTab({ selectedIssue, graph, busy, onExplain, onFee
   const [branchInfo, setBranchInfo] = useState(null);
   const [copied, setCopied] = useState(null); // 'branch' | 'commit' | 'clone'
   const [claimBusy, setClaimBusy] = useState(false);
-  const [diffFeedback, setDiffFeedback] = useState(null);
-  const [feedbackBusy, setFeedbackBusy] = useState(false);
-
-  // Reset difficulty feedback when issue changes
-  useEffect(() => {
-    setDiffFeedback(null);
-  }, [selectedIssue?.id]);
-
-  const handleDiffFeedback = async (level) => {
-    if (!selectedIssue || feedbackBusy) return;
-    setFeedbackBusy(true);
-    try {
-      await fetch(`/api/issues/${selectedIssue.id}/difficulty-feedback`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ suggested_level: level }),
-      });
-      setDiffFeedback(level);
-    } catch (e) {
-      // ignore
-    } finally {
-      setFeedbackBusy(false);
-    }
-  };
 
   // Fetch branch name suggestion when issue changes
   useEffect(() => {
@@ -122,45 +98,6 @@ export default function DetailTab({ selectedIssue, graph, busy, onExplain, onFee
             <span className="badge badge-uncertain" title="Low difficulty classification confidence">~uncertain</span>
           )}
         </div>
-
-        {selectedIssue.difficulty_reasons?.length > 0 && (
-          <div className="difficulty-factors-card">
-            <div className="diff-factors-hdr">Difficulty Factors</div>
-            <div className="diff-factors-pills">
-              {selectedIssue.difficulty_reasons.map((r, i) => (
-                <span key={i} className="diff-factor-pill">{r}</span>
-              ))}
-            </div>
-            <div className="diff-feedback-actions">
-              <span className="diff-feedback-label">Felt:</span>
-              <button
-                className={`diff-fb-btn ${diffFeedback === 'easier' ? 'active' : ''}`}
-                onClick={() => handleDiffFeedback('easier')}
-                disabled={feedbackBusy}
-                title="Mark this issue as easier than labeled"
-              >
-                Easier
-              </button>
-              <button
-                className={`diff-fb-btn ${diffFeedback === 'about_right' ? 'active' : ''}`}
-                onClick={() => handleDiffFeedback('medium')}
-                disabled={feedbackBusy}
-                title="Mark difficulty as accurate"
-              >
-                Accurate
-              </button>
-              <button
-                className={`diff-fb-btn ${diffFeedback === 'harder' ? 'active' : ''}`}
-                onClick={() => handleDiffFeedback('harder')}
-                disabled={feedbackBusy}
-                title="Mark this issue as harder than labeled"
-              >
-                Harder
-              </button>
-              {diffFeedback && <span className="diff-fb-thanks">✓ Recorded</span>}
-            </div>
-          </div>
-        )}
       </div>
 
       {/* Meta Information Cards */}

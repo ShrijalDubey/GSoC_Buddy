@@ -28,6 +28,12 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         if request.url.path == "/health":
             return await call_next(request)
 
+        # Evict old tracking entries when table grows
+        if len(self._hits) > 2000:
+            stale = [k for k, q in self._hits.items() if not q or now - q[-1] > self.window_seconds]
+            for k in stale:
+                self._hits.pop(k, None)
+
         now = time.time()
         key = self._client_key(request)
         bucket = self._hits[key]

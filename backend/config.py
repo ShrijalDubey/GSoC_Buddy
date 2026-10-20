@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     github_redirect_uri: str = Field(default="", validation_alias="GITHUB_REDIRECT_URI")
     encryption_key: str = Field(default="", validation_alias="ENCRYPTION_KEY")
     jwt_secret: str = Field(default="jwt_fallback_secret_key_123", validation_alias="JWT_SECRET")
+    app_env: str = Field(default="development", validation_alias="APP_ENV")
 
     model_config = SettingsConfigDict(
         env_file=_ENV_FILE,

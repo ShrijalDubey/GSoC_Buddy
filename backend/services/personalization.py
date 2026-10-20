@@ -1,3 +1,4 @@
+import re
 import json
 import logging
 import datetime
@@ -121,11 +122,15 @@ def calculate_personalized_score(issue: dict, profile: dict) -> tuple[float, lis
         boost += 0.3
         reasons.append(f"Matches language: {', '.join(matched_langs)}")
         
-    # 2. Check label/topic matches
+    # 2. Check label/topic matches (using word boundary to prevent partial word collisions)
     issue_labels_lower = [label.lower() for label in issue.get("labels", [])]
     matched_topics = []
     for t in user_topics:
-        if any(t in label for label in issue_labels_lower):
+        t_clean = t.strip()
+        if not t_clean:
+            continue
+        pattern = rf"\b{re.escape(t_clean)}\b"
+        if any(re.search(pattern, label) for label in issue_labels_lower):
             matched_topics.append(t)
             
     if matched_topics:
@@ -146,7 +151,8 @@ def calculate_personalized_score(issue: dict, profile: dict) -> tuple[float, lis
         boost += 0.4
         reasons.append("Matches preferred files")
         
-    base_score = issue.get("first_pr_confidence", 0.0)
-    total_score = base_score + boost
+    base_score = float(issue.get("first_pr_confidence") or 0.0)
+    # Balanced blend: 75% base confidence + 25% personal match boost (capped at 1.0)
+    total_score = min(1.0, round(0.75 * base_score + 0.25 * min(1.0, boost), 4))
     
     return total_score, reasons

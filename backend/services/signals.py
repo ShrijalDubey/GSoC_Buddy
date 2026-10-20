@@ -62,10 +62,11 @@ def compute_blast_radius(file_paths: List[str], repo_id: int, file_cache: Option
     """
     Returns a normalized blast-radius score (0..1) based on the average centrality
     of the mapped files. Higher centrality = larger blast = harder/riskier issue.
+    Unknown location (no mapped files or no centrality) returns neutral 0.5.
     Uses file_cache if provided to eliminate redundant SQL queries.
     """
     if not file_paths:
-        return 0.0
+        return 0.5
 
     centralities = []
     if file_cache is not None:
@@ -84,7 +85,7 @@ def compute_blast_radius(file_paths: List[str], repo_id: int, file_cache: Option
                     centralities.append(row["centrality"])
 
     if not centralities:
-        return 0.0
+        return 0.5
 
     avg_centrality = sum(centralities) / len(centralities)
     return min(1.0, max(0.0, avg_centrality))
@@ -93,20 +94,28 @@ def compute_blast_radius(file_paths: List[str], repo_id: int, file_cache: Option
 def compute_first_pr_confidence(
     difficulty: str,
     mapping_confidence: float,
-    blast_radius: float
+    blast_radius: Optional[float] = None,
+    has_active_assignee: bool = False
 ) -> float:
     """
     Ranks an issue's suitability for a first PR (PRD §5.6).
     confidence = w1*(1 - difficulty_norm) + w2*mapping_confidence + w3*(1 - blast_radius_norm)
+    Penalizes issues with active (non-stale) assignees to avoid crowding claimed issues.
     """
     difficulty_norm_map = {"easy": 0.0, "medium": 0.5, "hard": 1.0}
     difficulty_norm = difficulty_norm_map.get(difficulty, 0.5)
+    effective_blast = 0.5 if blast_radius is None else blast_radius
 
     confidence = (
         W1_DIFFICULTY * (1.0 - difficulty_norm) +
         W2_MAPPING    * mapping_confidence +
-        W3_BLAST      * (1.0 - blast_radius)
+        W3_BLAST      * (1.0 - effective_blast)
     )
+
+    # Down-rank issues already being actively worked on by an assignee
+    if has_active_assignee:
+        confidence *= 0.70
+
     return round(max(0.0, min(1.0, confidence)), 4)
 
 
@@ -197,11 +206,18 @@ def compute_and_persist_signals(repo_id: int):
 
         issue_mappings = mappings_by_issue.get(issue_id, [])
 
-        # Average mapping confidence
-        avg_mapping_conf = (
-            sum(m["confidence"] for m in issue_mappings) / len(issue_mappings)
-            if issue_mappings else 0.0
-        )
+        # Top-weighted mapping confidence (does not penalize precise multi-file issues)
+        if issue_mappings:
+            sorted_confs = sorted([m["confidence"] for m in issue_mappings], reverse=True)
+            top = sorted_confs[:3]
+            if len(top) == 1:
+                effective_mapping_conf = top[0]
+            elif len(top) == 2:
+                effective_mapping_conf = top[0] * 0.7 + top[1] * 0.3
+            else:
+                effective_mapping_conf = top[0] * 0.6 + top[1] * 0.25 + top[2] * 0.15
+        else:
+            effective_mapping_conf = 0.0
 
         # Build file context for Stage 2 difficulty scoring
         mapped_paths = list({m["file_path"] for m in issue_mappings})
@@ -217,7 +233,7 @@ def compute_and_persist_signals(repo_id: int):
             "n_modules": len(modules_touched),
             "avg_centrality": avg_centrality,
             "max_loc": max_loc,
-            "avg_confidence": avg_mapping_conf,
+            "avg_confidence": effective_mapping_conf,
         }
 
         # Stage 2: Refined difficulty with code signals
@@ -229,14 +245,30 @@ def compute_and_persist_signals(repo_id: int):
             file_ctx=file_ctx,
         )
 
-        # Blast radius from mapped files
+        # Blast radius from mapped files (neutral 0.5 if unmapped)
         blast = compute_blast_radius(mapped_paths, repo_id, file_cache=file_cache)
-
-        # First-PR confidence
-        confidence = compute_first_pr_confidence(diff_res.level, avg_mapping_conf, blast)
 
         # Staleness
         is_stale = compute_staleness(issue_dict)
+
+        # Active assignee check
+        assignees_raw = issue_dict.get("assignees") or []
+        if isinstance(assignees_raw, str):
+            try:
+                assignees = json.loads(assignees_raw)
+            except Exception:
+                assignees = []
+        else:
+            assignees = assignees_raw
+        has_active_assignee = bool(assignees and not is_stale)
+
+        # First-PR confidence with active assignee penalty
+        confidence = compute_first_pr_confidence(
+            diff_res.level,
+            effective_mapping_conf,
+            blast,
+            has_active_assignee=has_active_assignee
+        )
 
         updates.append((
             confidence,
@@ -252,17 +284,16 @@ def compute_and_persist_signals(repo_id: int):
 
     with get_db_connection() as conn:
         cursor = conn.cursor()
-        for conf, stale, diff_lvl, diff_sc, diff_reasons, diff_conf, diff_ver, i_id, r_id in updates:
-            cursor.execute(
-                """
-                UPDATE issues
-                SET first_pr_confidence = ?, is_stale = ?, difficulty = ?,
-                    difficulty_score = ?, difficulty_reasons = ?,
-                    difficulty_confidence = ?, difficulty_version = ?
-                WHERE id = ? AND repo_id = ?
-                """,
-                (conf, stale, diff_lvl, diff_sc, diff_reasons, diff_conf, diff_ver, i_id, r_id)
-            )
+        cursor.executemany(
+            """
+            UPDATE issues
+            SET first_pr_confidence = ?, is_stale = ?, difficulty = ?,
+                difficulty_score = ?, difficulty_reasons = ?,
+                difficulty_confidence = ?, difficulty_version = ?
+            WHERE id = ? AND repo_id = ?
+            """,
+            updates
+        )
 
     logger.info(f"Signals and difficulty computed for {len(updates)} issues in repo {repo_id}.")
 

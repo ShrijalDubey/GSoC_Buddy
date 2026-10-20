@@ -640,38 +640,43 @@ def run_mapping_for_repo(repo_id: int) -> int:
         return 0
 
     mapper = get_mapper()
-    total_mappings = 0
+    all_mapping_tuples = []
+    file_hit_counts: Dict[str, int] = defaultdict(int)
+
+    for row in issue_rows:
+        issue = dict(row)
+        mappings = mapper.map(issue, vocab)
+        for m in mappings:
+            all_mapping_tuples.append((
+                repo_id, m.issue_id, m.file_path, m.confidence, m.matched_term[:250]
+            ))
+            file_hit_counts[m.file_path] += 1
 
     with get_db_connection() as conn:
         cursor = conn.cursor()
         cursor.execute("DELETE FROM mappings WHERE repo_id = ?", (repo_id,))
         cursor.execute("UPDATE files SET open_issue_count = 0 WHERE repo_id = ?", (repo_id,))
 
-        for row in issue_rows:
-            issue = dict(row)
-            mappings = mapper.map(issue, vocab)
-            for m in mappings:
-                cursor.execute(
-                    """
-                    INSERT INTO mappings (repo_id, issue_id, file_path, confidence, matched_term)
-                    VALUES (?, ?, ?, ?, ?)
-                    ON CONFLICT (repo_id, issue_id, file_path) DO UPDATE
-                    SET confidence = excluded.confidence, matched_term = excluded.matched_term
-                    """,
-                    (repo_id, m.issue_id, m.file_path, m.confidence, m.matched_term[:250])
-                )
-                total_mappings += 1
-                cursor.execute(
-                    """
-                    UPDATE files
-                    SET open_issue_count = open_issue_count + 1
-                    WHERE repo_id = ? AND path = ?
-                    """,
-                    (repo_id, m.file_path)
-                )
+        if all_mapping_tuples:
+            cursor.executemany(
+                """
+                INSERT INTO mappings (repo_id, issue_id, file_path, confidence, matched_term)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT (repo_id, issue_id, file_path) DO UPDATE
+                SET confidence = excluded.confidence, matched_term = excluded.matched_term
+                """,
+                all_mapping_tuples
+            )
 
-    logger.info(f"Created {total_mappings} mappings for repo {repo_id}.")
-    return total_mappings
+        if file_hit_counts:
+            count_tuples = [(cnt, repo_id, path) for path, cnt in file_hit_counts.items()]
+            cursor.executemany(
+                "UPDATE files SET open_issue_count = open_issue_count + ? WHERE repo_id = ? AND path = ?",
+                count_tuples
+            )
+
+    logger.info(f"Created {len(all_mapping_tuples)} mappings for repo {repo_id}.")
+    return len(all_mapping_tuples)
 
 
 def get_issues_with_mappings(repo_id: int) -> List[Dict[str, Any]]:
@@ -688,7 +693,9 @@ def get_issues_with_mappings(repo_id: int) -> List[Dict[str, Any]]:
                    difficulty_score, difficulty_reasons, difficulty_confidence,
                    reactions, author_association
             FROM issues WHERE repo_id = ?
-            ORDER BY first_pr_confidence DESC, difficulty ASC
+            ORDER BY first_pr_confidence DESC,
+                     CASE WHEN difficulty = 'easy' THEN 0 WHEN difficulty = 'medium' THEN 1 ELSE 2 END ASC,
+                     number DESC
             """,
             (repo_id,)
         ).fetchall()

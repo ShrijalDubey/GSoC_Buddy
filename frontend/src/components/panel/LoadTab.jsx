@@ -31,7 +31,7 @@ export default function LoadTab({
           <input
             value={repoUrl}
             onChange={(e) => setRepoUrl(e.target.value)}
-            placeholder="https://github.com/owner/repo"
+            placeholder="https://github.com/owner/enter_repo_name_here"
             onKeyDown={(e) => e.key === "Enter" && onIngest()}
             disabled={busy === "ingest"}
           />
@@ -121,7 +121,8 @@ export default function LoadTab({
                       <button 
                         className="btn-history-load"
                         onClick={() => onSelectHistory?.(item.url)}
-                        title="Load this repository"
+                        disabled={busy === "ingest"}
+                        title={busy === "ingest" ? "Another repository is currently loading in background" : "Load this repository"}
                       >
                         {isActive ? "Active" : "Load"}
                       </button>
@@ -153,10 +154,15 @@ export default function LoadTab({
               <p>Sign in with your GitHub account to preserve your repository history and quick-load recent projects.</p>
             </div>
             <div className="history-login-actions">
-              <a href="/api/auth/github/login" className="btn-history-github-login">
+              <button
+                type="button"
+                className="btn-history-github-login"
+                onClick={onMockLogin || (() => { window.location.href = "/api/auth/github/login"; })}
+                style={{ cursor: "pointer", font: "inherit", border: "none" }}
+              >
                 <GithubIcon size={13} />
                 <span>Sign in with GitHub</span>
-              </a>
+              </button>
               {onMockLogin && (
                 <button className="btn-history-demo-login" onClick={onMockLogin}>
                   Demo Login

@@ -1,5 +1,6 @@
 import re
 import os
+import math
 import json
 import logging
 from typing import List, Dict, Any, Set, Tuple, Optional
@@ -209,24 +210,28 @@ def resolve_js_ts_import(import_path: str, current_file: str, all_files: Set[str
                 
     return None
 
-def resolve_go_import(import_path: str, all_files: Set[str]) -> Optional[str]:
-    """Resolves Go import paths (which are package paths)."""
-    # Go imports are absolute package paths e.g. github.com/owner/repo/pkg/auth
-    # Check if the path ends with any directory inside our repo.
+def resolve_go_import(import_path: str, all_files: Set[str], dir_to_file: Optional[Dict[str, str]] = None) -> Optional[str]:
+    """Resolves Go import paths (which are package paths) via O(1) index or suffix check."""
+    if dir_to_file:
+        parts = import_path.split("/")
+        for i in range(len(parts)):
+            sub = "/".join(parts[i:])
+            if sub in dir_to_file:
+                return dir_to_file[sub]
     for f in all_files:
         f_dir = os.path.dirname(f)
         if f_dir and import_path.endswith(f_dir):
             return f
     return None
 
-def resolve_import(import_str: str, current_file: str, language: str, all_files: Set[str]) -> Optional[str]:
+def resolve_import(import_str: str, current_file: str, language: str, all_files: Set[str], dir_to_file: Optional[Dict[str, str]] = None) -> Optional[str]:
     """Dispatches resolution to appropriate language helper."""
     if language == "Python":
         return resolve_python_import(import_str, current_file, all_files)
     elif language in ("JavaScript", "TypeScript"):
         return resolve_js_ts_import(import_str, current_file, all_files)
     elif language == "Go":
-        return resolve_go_import(import_str, all_files)
+        return resolve_go_import(import_str, all_files, dir_to_file=dir_to_file)
     return None
 
 def build_dependency_graph(repo_id: int):
@@ -249,6 +254,7 @@ def build_dependency_graph(repo_id: int):
         
     all_files_map = {row["path"]: {"language": row["language"], "content": row["content"] or ""} for row in rows}
     all_paths = set(all_files_map.keys())
+    dir_to_file = {os.path.dirname(p): p for p in all_paths if os.path.dirname(p)}
     
     # 2. Extract and resolve imports -> construct edges
     edges_to_insert = []
@@ -271,7 +277,7 @@ def build_dependency_graph(repo_id: int):
             
         # Resolve imports to in-repo files
         for imp in raw_imports:
-            target = resolve_import(imp, path, lang, all_paths)
+            target = resolve_import(imp, path, lang, all_paths, dir_to_file=dir_to_file)
             if target and target != path: # No self-imports
                 edge_key = (path, target)
                 if edge_key not in edges_set:
@@ -282,9 +288,7 @@ def build_dependency_graph(repo_id: int):
                         "type": "import"
                     })
                     
-    # 3. Compute Degree Centrality
-    # in_degree[node] = count of incoming edges
-    # out_degree[node] = count of outgoing edges
+    # 3. Compute Degree Centrality (dependents / in-degree scaled logarithmically)
     in_degree = {path: 0 for path in all_paths}
     out_degree = {path: 0 for path in all_paths}
     
@@ -294,39 +298,40 @@ def build_dependency_graph(repo_id: int):
         out_degree[src] += 1
         in_degree[tgt] += 1
         
-    total_nodes = len(all_paths)
-    norm_factor = max(1, total_nodes - 1)
-    
+    max_in = max(in_degree.values()) if in_degree else 0
     centrality_map = {}
     for path in all_paths:
-        deg = in_degree[path] + out_degree[path]
-        centrality_map[path] = float(deg) / norm_factor
+        d = in_degree[path]
+        if max_in > 0:
+            centrality_map[path] = round(math.log1p(d) / math.log1p(max_in), 4)
+        else:
+            centrality_map[path] = 0.0
         
-    # 4. Save Edges and Centrality to Database
+    # 4. Save Edges and Centrality to Database in bulk
     with get_db_connection() as conn:
         cursor = conn.cursor()
         
         # Clear existing edges for this repository
         cursor.execute("DELETE FROM edges WHERE repo_id = ?", (repo_id,))
         
-        # Save edges
+        # Save edges in bulk
         logger.info(f"Saving {len(edges_to_insert)} dependency edges...")
-        for edge in edges_to_insert:
-            cursor.execute(
-                """
-                INSERT OR IGNORE INTO edges (repo_id, source, target, type)
-                VALUES (?, ?, ?, ?)
-                """,
-                (repo_id, edge["source"], edge["target"], edge["type"])
-            )
+        edge_tuples = [(repo_id, e["source"], e["target"], e["type"]) for e in edges_to_insert]
+        cursor.executemany(
+            """
+            INSERT OR IGNORE INTO edges (repo_id, source, target, type)
+            VALUES (?, ?, ?, ?)
+            """,
+            edge_tuples
+        )
             
-        # Save centrality
-        logger.info("Updating file centralities...")
-        for path, centrality in centrality_map.items():
-            cursor.execute(
-                "UPDATE files SET centrality = ? WHERE repo_id = ? AND path = ?",
-                (centrality, repo_id, path)
-            )
+        # Save centrality in bulk
+        logger.info("Updating file centralities in bulk...")
+        centrality_tuples = [(c, repo_id, p) for p, c in centrality_map.items()]
+        cursor.executemany(
+            "UPDATE files SET centrality = ? WHERE repo_id = ? AND path = ?",
+            centrality_tuples
+        )
             
     # 5. Extract symbols and construct Vocabulary
     logger.info("Extracting terminology vocabulary...")

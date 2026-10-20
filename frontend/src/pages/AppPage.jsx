@@ -1,18 +1,25 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useCallback } from "react";
 import Header from "../components/layout/Header";
 import LeftPanel from "../components/layout/LeftPanel";
 import RepoGraph2D from "../components/graph/RepoGraph2D";
 import Toast from "../components/ui/Toast";
-import LoadingOverlay from "../components/ui/LoadingOverlay";
 import ExplainRepoModal from "../components/ui/ExplainRepoModal";
+import AccountModal from "../components/ui/AccountModal";
+import OrgDetailView from "../components/orgs/OrgDetailView";
+import IntroGuideView from "../components/views/IntroGuideView";
+import RepoOverviewView from "../components/views/RepoOverviewView";
+import DetailTab from "../components/panel/DetailTab";
 import { useRepoData } from "../hooks/useRepoData";
 import { usePanelResize } from "../hooks/usePanelResize";
+import { Eye, EyeOff, FolderGit2, FileText, GitFork } from "lucide-react";
+import rawOrgsData from "../data/gsoc_organizations.json";
 import "../styles/panel.css";
 import "../styles/issues.css";
 import "../styles/detail.css";
 import "../styles/health.css";
 import "../styles/loading.css";
 import "../styles/toast.css";
+import "../styles/profile.css";
 
 const DIFF_ORDER = { easy: 0, medium: 1, hard: 2 };
 
@@ -25,6 +32,145 @@ export default function AppPage() {
 
   const [user, setUser] = useState(null);
   const [history, setHistory] = useState([]);
+  const [selectedIssue, setSelectedIssue] = useState(null);
+  const [focusedFile, setFocusedFile] = useState(null);
+  const [panelOpen, setPanelOpen] = useState(true);
+
+  // Main Tabs: "ingest" | "orgs"
+  const [mainTab, setMainTab] = useState("ingest");
+  // Sub Tabs for Ingest Repo: "load" | "tree" | "issues" | "health"
+  const [subTab, setSubTab] = useState("load");
+
+  // Right View Mode in Ingest Tab: "overview" | "detail" | "graph"
+  const [rightViewMode, setRightViewMode] = useState("overview");
+
+  // Selected GSoC organization for the big right box
+  const [selectedOrg, setSelectedOrg] = useState(
+    rawOrgsData && rawOrgsData.length > 0 ? rawOrgsData[0] : null
+  );
+
+  // Graph visibility toggle in the right box
+  const [showGraph, setShowGraph] = useState(true);
+
+  // Account modal: null | "claims" | "profile"
+  const [accountModal, setAccountModal] = useState(null);
+
+  const [colorMode, setColorMode] = useState("module");
+  const [q, setQ] = useState("");
+  const [diff, setDiff] = useState("all");
+  const [sort, setSort] = useState("confidence");
+  const [labelF, setLabelF] = useState("");
+  const [groupFilter, setGroupFilter] = useState(null);
+
+  // Load user data (History & Preferences) from PostgreSQL
+  const loadUserDataFromDb = useCallback(async (u) => {
+    if (!u) return;
+
+    // 1. Fetch Repository History from PostgreSQL
+    try {
+      const hRes = await fetch("/api/user/history", { credentials: "include" });
+      if (hRes.ok) {
+        const hData = await hRes.json();
+        if (Array.isArray(hData.history) && hData.history.length > 0) {
+          setHistory(hData.history);
+        } else {
+          // If Postgres history empty, migrate from localStorage if present
+          try {
+            const raw = localStorage.getItem(`gsoc_buddy_history_${u.id}`);
+            if (raw) {
+              const localHistory = JSON.parse(raw);
+              if (Array.isArray(localHistory) && localHistory.length > 0) {
+                setHistory(localHistory);
+                localHistory.forEach((item) => {
+                  fetch("/api/user/history", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    credentials: "include",
+                    body: JSON.stringify({
+                      repo_url: item.url,
+                      owner: item.owner,
+                      repo: item.repo,
+                    }),
+                  }).catch(() => {});
+                });
+              }
+            }
+          } catch {}
+        }
+      }
+    } catch (e) {
+      console.warn("Failed to load history from Postgres", e);
+    }
+
+    // 2. Fetch User UI & Search Preferences from PostgreSQL
+    try {
+      const pRes = await fetch("/api/user/preferences", { credentials: "include" });
+      if (pRes.ok) {
+        const pData = await pRes.json();
+        const prefs = pData.preferences || {};
+        if (prefs.colorMode) setColorMode(prefs.colorMode);
+        if (prefs.diff) setDiff(prefs.diff);
+        if (prefs.sort) setSort(prefs.sort);
+        if (typeof prefs.showGraph === "boolean") setShowGraph(prefs.showGraph);
+        if (prefs.rightViewMode && ["overview", "detail", "graph"].includes(prefs.rightViewMode)) {
+          setRightViewMode(prefs.rightViewMode);
+        }
+      }
+    } catch (e) {
+      console.warn("Failed to load preferences from Postgres", e);
+    }
+  }, []);
+
+  // Save UI Preferences to PostgreSQL
+  const savePreferencesToDb = useCallback(
+    (overrides = {}) => {
+      if (!user?.id) return;
+      const payload = {
+        colorMode,
+        diff,
+        sort,
+        showGraph,
+        rightViewMode,
+        ...overrides,
+      };
+      fetch("/api/user/preferences", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ preferences: payload }),
+      }).catch(() => {});
+    },
+    [user, colorMode, diff, sort, showGraph, rightViewMode]
+  );
+
+  // Preference handlers
+  const handleColorModeChange = (mode) => {
+    setColorMode(mode);
+    savePreferencesToDb({ colorMode: mode });
+  };
+
+  const handleDiffChange = (newDiff) => {
+    setDiff(newDiff);
+    savePreferencesToDb({ diff: newDiff });
+  };
+
+  const handleSortChange = (newSort) => {
+    setSort(newSort);
+    savePreferencesToDb({ sort: newSort });
+  };
+
+  const handleToggleGraph = () => {
+    setShowGraph((prev) => {
+      const next = !prev;
+      savePreferencesToDb({ showGraph: next });
+      return next;
+    });
+  };
+
+  const handleViewModeChange = (mode) => {
+    setRightViewMode(mode);
+    savePreferencesToDb({ rightViewMode: mode });
+  };
 
   // Load current authenticated user with credentials
   useEffect(() => {
@@ -38,61 +184,65 @@ export default function AppPage() {
     fetch("/api/auth/me", { credentials: "include" })
       .then((res) => {
         if (res.ok) return res.json();
-        throw new Error("Unauthenticated");
+        throw new Error("Not logged in");
       })
       .then((data) => {
-        setUser(data);
-        if (data?.login) {
-          flash(`Welcome back, ${data.name || data.login}!`);
+        const u = data.user || (data.id && data.login ? data : null);
+        if (u) {
+          setUser(u);
+          loadUserDataFromDb(u);
         }
       })
-      .catch(() => setUser(null));
-  }, []);
-
-  // Sync saved history strictly when user is authenticated
-  useEffect(() => {
-    if (user?.id) {
-      try {
-        const saved = localStorage.getItem(`gsoc_buddy_history_${user.id}`);
-        if (saved) setHistory(JSON.parse(saved));
-        else setHistory([]);
-      } catch {
-        setHistory([]);
-      }
-    } else {
-      setHistory([]);
-    }
-  }, [user?.id]);
+      .catch(() => {});
+  }, [loadUserDataFromDb]);
 
   async function handleLogout() {
     try {
-      const res = await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
-      if (res.ok) {
-        setUser(null);
-        setHistory([]);
-        flash("Logged out successfully");
-      }
-    } catch (e) {
-      flash("Failed to log out", "error");
+      await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
+      setUser(null);
+      setHistory([]);
+      flash("Logged out successfully");
+    } catch {
+      flash("Logout failed", "error");
     }
   }
 
-  async function handleMockLogin() {
+  async function handleMockLogin(preferredLogin = "ShrijalDubey") {
     try {
-      const res = await fetch("/api/auth/mock-login", { method: "POST", credentials: "include" });
+      const endpoint = preferredLogin
+        ? `/api/auth/mock-login?login=${encodeURIComponent(preferredLogin)}`
+        : "/api/auth/mock-login";
+      const res = await fetch(endpoint, { method: "POST", credentials: "include" });
       if (res.ok) {
         const data = await res.json();
-        setUser(data);
-        flash(`Signed in as ${data.name || data.login}`);
+        const u = data.user || (data.id && data.login ? data : null);
+        if (u) {
+          setUser(u);
+          flash(`Signed in as @${u.login}`);
+          loadUserDataFromDb(u);
+        }
       }
     } catch {
-      flash("Demo login failed", "error");
+      flash("Sign in failed", "error");
     }
   }
 
   const {
-    repoUrl, setRepoUrl, activeRepo, graph, issues, health, busy, ingest, explain, feedback, doExport,
-    repoExplanation, explainRepo, clearRepoExplanation, ingestStatus,
+    repoUrl,
+    setRepoUrl,
+    activeRepo,
+    graph,
+    issues,
+    health,
+    busy,
+    ingest,
+    explain,
+    feedback,
+    doExport,
+    repoExplanation,
+    explainRepo,
+    clearRepoExplanation,
+    ingestStatus,
   } = useRepoData(flash);
 
   const [explainOpen, setExplainOpen] = useState(false);
@@ -103,57 +253,87 @@ export default function AppPage() {
   }
   const { panelWidth, startResize } = usePanelResize();
 
-  const [selectedIssue, setSelectedIssue] = useState(null);
-  const [focusedFile, setFocusedFile] = useState(null);
-  const [panelOpen, setPanelOpen] = useState(true);
-  const [tab, setTab] = useState("load");
-  const [colorMode, setColorMode] = useState("module");
-
-  const [q, setQ] = useState("");
-  const [diff, setDiff] = useState("all");
-  const [sort, setSort] = useState("confidence");
-  const [labelF, setLabelF] = useState("");
-  const [groupFilter, setGroupFilter] = useState(null);
-
   async function handleIngest(targetUrl = null) {
+    if (busy === "ingest") {
+      flash("A repository is already being loaded in the background. Please wait for it to complete.", "error");
+      return;
+    }
     const urlToLoad = targetUrl || repoUrl;
+    if (!urlToLoad || !urlToLoad.trim()) {
+      flash("Please enter a valid GitHub repository URL", "error");
+      return;
+    }
+    if (urlToLoad.includes("enter_repo_name_here")) {
+      flash("Please replace 'enter_repo_name_here' with the actual repository name", "error");
+      return;
+    }
     if (targetUrl) {
       setRepoUrl(targetUrl);
     }
-    const firstIssue = await ingest(targetUrl);
-    setSelectedIssue(firstIssue);
-    setTab("issues");
 
-    // Only persist history if user is logged in
-    if (user?.id && urlToLoad) {
-      const cleaned = urlToLoad.trim().replace(/\/$/, "");
-      const cleanPath = cleaned.replace(/^https?:\/\/github\.com\//, "");
-      const parts = cleanPath.split("/").filter(Boolean);
-      const owner = parts[0] || "repo";
-      const repoName = parts[1] || "";
+    flash("Loading repository in the background... You can explore GSoC orgs while this runs.");
+    const result = await ingest(targetUrl);
 
-      setHistory((prev) => {
-        const filtered = prev.filter((h) => h.url.toLowerCase() !== cleaned.toLowerCase());
-        const updated = [
-          {
-            url: cleaned,
+    // When ingestion completes successfully, snap user back to loaded repo
+    if (result?.success) {
+      setSelectedIssue(result.firstIssue);
+      setMainTab("ingest");
+      setSubTab("issues");
+      setRightViewMode("overview");
+      setShowGraph(true);
+
+      // Persist history in PostgreSQL and state
+      if (user?.id && urlToLoad) {
+        const cleaned = urlToLoad.trim().replace(/\/$/, "");
+        const cleanPath = cleaned.replace(/^https?:\/\/github\.com\//, "");
+        const parts = cleanPath.split("/").filter(Boolean);
+        const owner = parts[0] || (result.repo ? result.repo.owner : "repo");
+        const repoName = parts[1] || (result.repo ? result.repo.repo : "");
+
+        fetch("/api/user/history", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({
+            repo_url: cleaned,
             owner,
             repo: repoName,
-            loadedAt: new Date().toISOString(),
-          },
-          ...filtered,
-        ].slice(0, 15);
+            files_count: result.graph?.nodes?.length || null,
+            issues_count: result.issues?.length || null,
+          }),
+        }).catch(() => {});
 
-        try {
-          localStorage.setItem(`gsoc_buddy_history_${user.id}`, JSON.stringify(updated));
-        } catch {}
-        return updated;
-      });
+        setHistory((prev) => {
+          const filtered = prev.filter((h) => h.url.toLowerCase() !== cleaned.toLowerCase());
+          const updated = [
+            {
+              url: cleaned,
+              owner,
+              repo: repoName,
+              loadedAt: new Date().toISOString(),
+              filesCount: result.graph?.nodes?.length || null,
+              issuesCount: result.issues?.length || null,
+            },
+            ...filtered,
+          ].slice(0, 30);
+
+          try {
+            localStorage.setItem(`gsoc_buddy_history_${user.id}`, JSON.stringify(updated));
+          } catch {}
+          return updated;
+        });
+      }
     }
   }
 
   function handleRemoveHistory(urlToRemove) {
     if (!user?.id) return;
+    // Remove from PostgreSQL
+    fetch(`/api/user/history?url=${encodeURIComponent(urlToRemove)}`, {
+      method: "DELETE",
+      credentials: "include",
+    }).catch(() => {});
+
     setHistory((prev) => {
       const updated = prev.filter((h) => h.url !== urlToRemove);
       try {
@@ -165,18 +345,109 @@ export default function AppPage() {
   }
 
   async function handleSelectHistory(url) {
+    if (busy === "ingest") {
+      flash("A repository is currently loading in the background. Please wait for it to finish.", "error");
+      return;
+    }
     setRepoUrl(url);
     await handleIngest(url);
   }
 
+  async function handleOpenClaim(claim) {
+    if (!claim) return;
+    setAccountModal(null);
+    setMainTab("ingest");
+    setShowGraph(true);
+
+    const isCurrent =
+      activeRepo &&
+      activeRepo.owner.toLowerCase() === (claim.repo_owner || "").toLowerCase() &&
+      activeRepo.repo.toLowerCase() === (claim.repo_name || "").toLowerCase();
+
+    if (isCurrent) {
+      const target = issues.find((i) => i.id === claim.issue_id || i.number === claim.issue_number);
+      if (target) {
+        selectIssue(target);
+      } else {
+        setSubTab("issues");
+        setRightViewMode("overview");
+        flash(`Viewing repository ${claim.repo_owner}/${claim.repo_name}`);
+      }
+      return;
+    }
+
+    if (busy === "ingest") {
+      flash("A repository is currently loading in the background. Please wait for it to finish.", "error");
+      return;
+    }
+
+    if (claim.repo_owner && claim.repo_name) {
+      const url = `https://github.com/${claim.repo_owner}/${claim.repo_name}`;
+      setRepoUrl(url);
+      flash(`Loading repository ${claim.repo_owner}/${claim.repo_name}...`);
+      try {
+        await handleIngest(url);
+        setRightViewMode("detail");
+      } catch (e) {
+        flash(`Failed to load repository: ${e.message}`, "error");
+      }
+    }
+  }
+
+  async function handleInspectRepo(sourceUrl) {
+    if (busy === "ingest") {
+      flash("A repository is currently loading in the background. Please wait for it to finish.", "error");
+      return;
+    }
+    if (!sourceUrl) return;
+    const cleaned = sourceUrl.trim().replace(/\/$/, "");
+    const match = cleaned.match(/^https?:\/\/github\.com\/([^/]+)(?:\/([^/]+))?$/);
+    if (!match) {
+      setRepoUrl(cleaned);
+      setMainTab("ingest");
+      setSubTab("load");
+      flash(`Prefilled ${cleaned} — specify a repository to inspect`);
+      return;
+    }
+    const owner = match[1];
+    const repo = match[2];
+
+    if (!repo || repo === "enter_repo_name_here") {
+      setRepoUrl(`https://github.com/${owner}/enter_repo_name_here`);
+      setMainTab("ingest");
+      setSubTab("load");
+      flash(`Prefilled ${owner}/enter_repo_name_here — replace enter_repo_name_here with the repo name`);
+      return;
+    }
+
+    setRepoUrl(cleaned);
+    flash(`Inspecting ${owner}/${repo}...`);
+    try {
+      await handleIngest(cleaned);
+    } catch (err) {
+      flash(`Failed to inspect repository: ${err?.message || "Unknown error"}`);
+    }
+  }
+
   function selectIssue(issue) {
+    if (!issue) {
+      setSelectedIssue(null);
+      setFocusedFile(null);
+      if (rightViewMode === "detail") {
+        setRightViewMode("overview");
+      }
+      return;
+    }
     setSelectedIssue(issue);
     setFocusedFile(null);
-    setTab("detail");
+    setMainTab("ingest");
+    setRightViewMode("detail");
   }
 
   function handleExplain(issue) {
-    explain(issue, (patch) => setSelectedIssue((prev) => (prev?.id === issue.id ? { ...prev, ...patch } : prev)));
+    explain(issue, (patch) =>
+      setSelectedIssue((prev) => (prev?.id === issue.id ? { ...prev, ...patch } : prev))
+    );
   }
 
   const filtered = useMemo(() => {
@@ -208,7 +479,10 @@ export default function AppPage() {
   }, [issues, diff, labelF, q, sort, groupFilter]);
 
   return (
-    <div className={`app-shell${panelOpen ? "" : " panel-collapsed"}`} style={{ "--panel-w": `${panelWidth}px` }}>
+    <div
+      className={`app-shell${panelOpen ? "" : " panel-collapsed"}`}
+      style={{ "--panel-w": `${panelWidth}px` }}
+    >
       <Header
         activeRepo={activeRepo}
         graph={graph}
@@ -217,7 +491,11 @@ export default function AppPage() {
         onExportHtml={async () => {
           if (!activeRepo) return;
           try {
-            const res = await fetch(`/api/repos/${activeRepo.id}/export?scope=${selectedIssue ? "issue" : "repo"}&format=html${selectedIssue ? `&issue_id=${selectedIssue.id}` : ""}`);
+            const res = await fetch(
+              `/api/repos/${activeRepo.id}/export?scope=${
+                selectedIssue ? "issue" : "repo"
+              }&format=html${selectedIssue ? `&issue_id=${selectedIssue.id}` : ""}`
+            );
             if (res.ok) {
               const html = await res.text();
               const blob = new Blob([html], { type: "text/html" });
@@ -238,7 +516,11 @@ export default function AppPage() {
         onShareLink={async () => {
           if (!activeRepo) return;
           try {
-            const res = await fetch(`/api/repos/${activeRepo.id}/export?scope=${selectedIssue ? "issue" : "repo"}&format=html&share=true${selectedIssue ? `&issue_id=${selectedIssue.id}` : ""}`);
+            const res = await fetch(
+              `/api/repos/${activeRepo.id}/export?scope=${
+                selectedIssue ? "issue" : "repo"
+              }&format=html&share=true${selectedIssue ? `&issue_id=${selectedIssue.id}` : ""}`
+            );
             if (res.ok) {
               const data = await res.json();
               if (data.share_link?.url) {
@@ -256,6 +538,11 @@ export default function AppPage() {
         user={user}
         onLogout={handleLogout}
         onMockLogin={handleMockLogin}
+        onOpenClaims={() => setAccountModal("claims")}
+        onOpenProfile={() => setAccountModal("profile")}
+        isIngesting={busy === "ingest"}
+        ingestStatus={ingestStatus}
+        loadingRepoUrl={repoUrl}
       />
 
       {/* Backdrop overlay on mobile when panel is expanded */}
@@ -263,17 +550,38 @@ export default function AppPage() {
         <div className="mobile-panel-backdrop" onClick={() => setPanelOpen(false)} />
       )}
 
+      {/* Left Panel with Ingest Repo and GSoC Orgs tabs */}
       <LeftPanel
-        panelOpen={panelOpen} setPanelOpen={setPanelOpen}
-        tab={tab} setTab={setTab} onStartResize={startResize}
+        panelOpen={panelOpen}
+        setPanelOpen={setPanelOpen}
+        mainTab={mainTab}
+        setMainTab={setMainTab}
+        subTab={subTab}
+        setSubTab={setSubTab}
+        onStartResize={startResize}
         issuesCount={issues.length}
-        repoUrl={repoUrl} setRepoUrl={setRepoUrl} activeRepo={activeRepo}
-        graph={graph} issues={issues} busy={busy} onIngest={() => handleIngest()}
-        filtered={filtered} selectedIssue={selectedIssue} onSelectIssue={selectIssue}
-        q={q} setQ={setQ} sort={sort} setSort={setSort} diff={diff} setDiff={setDiff}
-        user={user} flash={flash}
-        labelF={labelF} setLabelF={setLabelF}
-        groupFilter={groupFilter} setGroupFilter={setGroupFilter}
+        repoUrl={repoUrl}
+        setRepoUrl={setRepoUrl}
+        activeRepo={activeRepo}
+        graph={graph}
+        issues={issues}
+        busy={busy}
+        onIngest={() => handleIngest()}
+        filtered={filtered}
+        selectedIssue={selectedIssue}
+        onSelectIssue={selectIssue}
+        q={q}
+        setQ={setQ}
+        sort={sort}
+        setSort={handleSortChange}
+        diff={diff}
+        setDiff={handleDiffChange}
+        user={user}
+        flash={flash}
+        labelF={labelF}
+        setLabelF={setLabelF}
+        groupFilter={groupFilter}
+        setGroupFilter={setGroupFilter}
         onExplain={handleExplain}
         onFeedback={feedback}
         onFocusFile={setFocusedFile}
@@ -281,30 +589,186 @@ export default function AppPage() {
         history={history}
         onRemoveHistory={handleRemoveHistory}
         onSelectHistory={handleSelectHistory}
+        onOpenClaim={handleOpenClaim}
         onMockLogin={handleMockLogin}
+        selectedOrg={selectedOrg}
+        onSelectOrg={setSelectedOrg}
+        onInspectRepo={handleInspectRepo}
       />
 
-      <div className="map-viewport">
-        <RepoGraph2D
-          graph={graph}
-          selectedIssue={selectedIssue}
-          onSelectIssue={selectIssue}
-          issues={issues}
-          focusedFilePath={focusedFile}
-          activeRepo={activeRepo}
-          colorMode={colorMode}
-          onColorModeChange={setColorMode}
-        />
+      {/* Big Right Box: Ingest mode (Intro / Overview / Detail / Graph) OR OrgDetailView in Orgs mode */}
+      <div className={`map-viewport ${mainTab === "orgs" ? "orgs-viewport-mode" : ""}`}>
+        {mainTab === "orgs" ? (
+          <OrgDetailView
+            org={selectedOrg}
+            onInspectRepo={handleInspectRepo}
+            busy={busy}
+          />
+        ) : !activeRepo ? (
+          <IntroGuideView
+            onBrowseOrgs={() => setMainTab("orgs")}
+            onLoadSample={(url) => {
+              setRepoUrl(url);
+              handleIngest(url);
+            }}
+          />
+        ) : (
+          <div className="viewport-inner-shell">
+            {/* Top Persistent Switcher Toolbar */}
+            <div className="viewport-top-toolbar">
+              <div className="viewport-view-switcher">
+                <button
+                  type="button"
+                  className={`view-switch-btn ${rightViewMode === "overview" ? "active" : ""}`}
+                  onClick={() => handleViewModeChange("overview")}
+                  title="View repository overview and ingested codebase metrics"
+                >
+                  <FolderGit2 size={13} />
+                  <span>Repo Overview</span>
+                </button>
+
+                <button
+                  type="button"
+                  className={`view-switch-btn ${rightViewMode === "detail" ? "active" : ""}`}
+                  onClick={() => handleViewModeChange("detail")}
+                  title={selectedIssue ? `View details for issue #${selectedIssue.number}` : "Select an issue from the left panel"}
+                >
+                  <FileText size={13} />
+                  <span>
+                    {selectedIssue ? `Issue #${selectedIssue.number} Details` : "Issue Details"}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  className={`view-switch-btn ${rightViewMode === "graph" ? "active" : ""}`}
+                  onClick={() => handleViewModeChange("graph")}
+                  title="View 2D interactive architecture dependency graph"
+                >
+                  <GitFork size={13} style={{ transform: "rotate(90deg)" }} />
+                  <span>Architecture Graph</span>
+                </button>
+              </div>
+
+              {rightViewMode === "graph" && (
+                <button
+                  type="button"
+                  className={`btn-toggle-graph ${showGraph ? "on" : "off"}`}
+                  onClick={handleToggleGraph}
+                  title={showGraph ? "Turn off graph visualization" : "Turn on graph visualization"}
+                >
+                  {showGraph ? <Eye size={13} /> : <EyeOff size={13} />}
+                  <span>Graph: {showGraph ? "ON" : "OFF"}</span>
+                </button>
+              )}
+            </div>
+
+            {/* Active Workspace View */}
+            <div className="viewport-workspace-area">
+              {rightViewMode === "overview" && (
+                <RepoOverviewView
+                  activeRepo={activeRepo}
+                  graph={graph}
+                  issues={issues}
+                  health={health}
+                  onOpenGraph={() => setRightViewMode("graph")}
+                  onOpenIssues={() => setSubTab("issues")}
+                  onExplainRepo={handleExplainRepo}
+                  onFocusFile={(filePath) => {
+                    setFocusedFile(filePath);
+                    setRightViewMode("graph");
+                  }}
+                />
+              )}
+
+              {rightViewMode === "detail" && (
+                <div className="issue-detail-workspace">
+                  <DetailTab
+                    selectedIssue={selectedIssue}
+                    graph={graph}
+                    busy={busy}
+                    onExplain={handleExplain}
+                    onFeedback={feedback}
+                    onFocusFile={(filePath) => {
+                      setFocusedFile(filePath);
+                      setRightViewMode("graph");
+                    }}
+                    activeRepo={activeRepo}
+                    user={user}
+                    onSelectIssue={selectIssue}
+                  />
+                </div>
+              )}
+
+              {rightViewMode === "graph" && (
+                <>
+                  {showGraph ? (
+                    <RepoGraph2D
+                      graph={graph}
+                      selectedIssue={selectedIssue}
+                      onSelectIssue={selectIssue}
+                      issues={issues}
+                      focusedFilePath={focusedFile}
+                      activeRepo={activeRepo}
+                      colorMode={colorMode}
+                      onColorModeChange={handleColorModeChange}
+                    />
+                  ) : (
+                    <div className="graph-off-view">
+                      <div className="graph-off-card">
+                        <div className="graph-off-icon-wrap">
+                          <EyeOff size={32} />
+                        </div>
+                        <h3 className="graph-off-title">Graph Visualization Paused</h3>
+                        <p className="graph-off-desc">
+                          The 2D repository architecture graph is turned off for a focused, distraction-free view.
+                        </p>
+                        <div className="graph-off-repo-badge">
+                          <span className="repo-name">
+                            {activeRepo.owner}/{activeRepo.repo}
+                          </span>
+                          <span className="repo-stat">{graph.nodes.length} files</span>
+                          <span className="repo-stat">{issues.length} issues</span>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn-graph-turn-on"
+                          onClick={handleToggleGraph}
+                        >
+                          <Eye size={14} />
+                          <span>Turn Graph ON</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
-      <LoadingOverlay show={busy === "ingest"} stage={ingestStatus?.stage} progress={ingestStatus?.progress} />
       <Toast toast={toast} />
+
+      {/* Repo Architecture Explanation Modal */}
       <ExplainRepoModal
         open={explainOpen}
         loading={busy === "explain-repo"}
         text={repoExplanation}
         onClose={() => setExplainOpen(false)}
         activeRepo={activeRepo}
+      />
+
+      {/* Account Modal (Claims and Profile) */}
+      <AccountModal
+        open={!!accountModal}
+        initialTab={accountModal || "claims"}
+        onClose={() => setAccountModal(null)}
+        user={user}
+        flash={flash}
+        activeRepo={activeRepo}
+        onOpenClaim={handleOpenClaim}
+        onMockLogin={handleMockLogin}
       />
     </div>
   );

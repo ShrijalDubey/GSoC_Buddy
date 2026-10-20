@@ -78,27 +78,44 @@ def compute_jaccard(set_a: set, set_b: set) -> float:
     return inter / union if union > 0 else 0.0
 
 
+def extract_issue_text_tokens(issue: Dict[str, Any]) -> set:
+    """Extracts lowercase word tokens (min length 3) from issue title and body."""
+    import re
+    title = issue.get("title") or ""
+    body = issue.get("body") or ""
+    text = f"{title} {title} {body}".lower()
+    return set(re.findall(r"[a-z0-9_\-]{3,}", text))
+
+
 def find_duplicate_groups(issues: List[Dict[str, Any]]) -> Dict[int, List[int]]:
     """
-    Computes Jaccard similarity between all pairs of issues based on their
-    mapped file_path sets. Returns {issue_id: [similar_issue_ids, ...]} for
-    pairs with similarity >= DUPLICATE_THRESHOLD.
+    Computes text token and file path similarity between issues.
+    Avoids false positives from unrelated issues sharing a common folder,
+    while catching true duplicate reports.
     """
-    # Build file sets per issue
     file_sets: Dict[int, set] = {}
+    text_sets: Dict[int, set] = {}
     for iss in issues:
         paths = {m["file_path"] for m in (iss.get("mappings") or [])}
-        if paths:
-            file_sets[iss["id"]] = paths
+        file_sets[iss["id"]] = paths
+        text_sets[iss["id"]] = extract_issue_text_tokens(iss)
 
-    ids = list(file_sets.keys())
+    ids = [iss["id"] for iss in issues]
     duplicates: Dict[int, List[int]] = {}
 
     for i in range(len(ids)):
         for j in range(i + 1, len(ids)):
             a, b = ids[i], ids[j]
-            sim = compute_jaccard(file_sets[a], file_sets[b])
-            if sim >= DUPLICATE_THRESHOLD:
+            file_sim = compute_jaccard(file_sets.get(a, set()), file_sets.get(b, set()))
+            text_sim = compute_jaccard(text_sets.get(a, set()), text_sets.get(b, set()))
+
+            # Require text evidence alongside or instead of file overlap
+            is_dup = (
+                text_sim >= 0.55 or
+                (text_sim >= 0.30 and file_sim >= 0.40) or
+                (file_sim >= 0.60 and text_sim >= 0.20)
+            )
+            if is_dup:
                 duplicates.setdefault(a, []).append(b)
                 duplicates.setdefault(b, []).append(a)
 

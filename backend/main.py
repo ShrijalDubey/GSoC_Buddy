@@ -1,6 +1,9 @@
+import json
+import re
 import logging
 import httpx
 import datetime
+from pathlib import Path
 from typing import Optional
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, HTTPException, Response, BackgroundTasks
@@ -34,7 +37,14 @@ logger = logging.getLogger("atlo")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Initialize the SQLite database schema on startup
+    # Production security validation
+    if settings.app_env.lower() == "production":
+        if settings.jwt_secret == "jwt_fallback_secret_key_123" or len(settings.jwt_secret) < 32:
+            raise RuntimeError("CRITICAL: JWT_SECRET must be set to a secure 32+ character key in production.")
+        if not settings.encryption_key:
+            raise RuntimeError("CRITICAL: ENCRYPTION_KEY must be set in production to encrypt tokens.")
+
+    # Initialize the database schema on startup
     logger.info("Initializing database...")
     try:
         init_db()
@@ -155,21 +165,17 @@ def root_endpoint(request: Request, response: Response):
 def github_login_endpoint(request: Request):
     """
     Redirects the user to GitHub for authentication.
-    Falls back to a mock flow if client credentials are not configured.
+    Omits redirect_uri parameter to avoid 'The redirect_uri is not associated with this application'
+    when local port/protocol differs from the registered OAuth application settings.
     """
     if not settings.github_client_id or not settings.github_client_secret:
         logger.info("GitHub OAuth credentials not set. Falling back to local mock login.")
         return RedirectResponse(url="/api/auth/github/callback?code=mock_oauth_code_123")
     
-    # If redirect_uri is specified in settings, pass it; otherwise omit it
-    # so GitHub will default to the Authorization Callback URL registered in GitHub OAuth App settings.
-    # This prevents the "The redirect_uri is not associated with this application" error.
     params = {
         "client_id": settings.github_client_id,
         "scope": "read:user,repo",
     }
-    if settings.github_redirect_uri:
-        params["redirect_uri"] = settings.github_redirect_uri
     query_str = "&".join(f"{k}={v}" for k, v in params.items())
     github_url = f"https://github.com/login/oauth/authorize?{query_str}"
     return RedirectResponse(url=github_url)
@@ -196,13 +202,17 @@ def github_callback_endpoint(
     stores user info and encrypted token in PostgreSQL, sets a session cookie,
     and redirects the user back to the React UI home.
     """
+    def get_redirect_base():
+        host = request.headers.get("host") or ""
+        referer = request.headers.get("referer") or ""
+        if "127.0.0.1" in host or "127.0.0.1" in referer:
+            return "http://127.0.0.1:5173/"
+        return "http://localhost:5173/"
+
     if error or not code:
         logger.warning(f"GitHub OAuth callback received error: {error} or empty code")
-        target_url = "http://localhost:5173/"
-        host = request.headers.get("host") or ""
-        if "127.0.0.1" in host:
-            target_url = "http://127.0.0.1:5173/"
-        return RedirectResponse(url=f"{target_url}?auth_error={error or 'no_code'}")
+        base = get_redirect_base()
+        return RedirectResponse(url=f"{base}?auth_error={error or 'no_code'}")
 
     user_id = None
     login = None
@@ -242,12 +252,8 @@ def github_callback_endpoint(
             access_token = token_data.get("access_token")
             if not access_token:
                 logger.error(f"Failed to retrieve access token from GitHub callback. Response: {token_data}")
-                target_url = "http://localhost:5173/"
-                host = request.headers.get("host") or ""
-                if "127.0.0.1" in host:
-                    target_url = "http://127.0.0.1:5173/"
                 err_msg = token_data.get("error_description") or token_data.get("error") or "token_failed"
-                return RedirectResponse(url=f"{target_url}?auth_error={err_msg}")
+                return RedirectResponse(url=f"{get_redirect_base()}?auth_error={err_msg}")
                 
             # Fetch user profile using access token
             user_response = httpx.get(
@@ -265,18 +271,10 @@ def github_callback_endpoint(
             email = user_data.get("email")
             
             if not user_id or not login:
-                target_url = "http://localhost:5173/"
-                host = request.headers.get("host") or ""
-                if "127.0.0.1" in host:
-                    target_url = "http://127.0.0.1:5173/"
-                return RedirectResponse(url=f"{target_url}?auth_error=invalid_profile")
+                return RedirectResponse(url=f"{get_redirect_base()}?auth_error=invalid_profile")
         except httpx.HTTPError as e:
             logger.error(f"GitHub OAuth HTTP request failed: {e}", exc_info=True)
-            target_url = "http://localhost:5173/"
-            host = request.headers.get("host") or ""
-            if "127.0.0.1" in host:
-                target_url = "http://127.0.0.1:5173/"
-            return RedirectResponse(url=f"{target_url}?auth_error=oauth_network_error")
+            return RedirectResponse(url=f"{get_redirect_base()}?auth_error=oauth_network_error")
 
     # Store user in PostgreSQL with encrypted access token
     encrypted_token = encrypt_token(access_token)
@@ -309,11 +307,8 @@ def github_callback_endpoint(
     except Exception as e:
         logger.error(f"Failed to derive user profile: {e}", exc_info=True)
 
-    # Redirect back to the frontend application (respecting localhost vs 127.0.0.1)
-    target_url = "http://localhost:5173/"
-    referer = request.headers.get("referer") or ""
-    if "127.0.0.1" in referer:
-        target_url = "http://127.0.0.1:5173/"
+    # Redirect back to the frontend application root
+    target_url = get_redirect_base()
     redirect_resp = RedirectResponse(url=target_url)
     set_session_cookie(redirect_resp, user_id)
     return redirect_resp
@@ -334,12 +329,17 @@ def get_auth_me_endpoint(request: Request):
     if not user:
         raise HTTPException(status_code=401, detail="User session invalid")
         
-    return {
+    user_dict = {
         "id": user.id,
         "login": user.login,
         "name": user.name,
         "email": user.email,
         "avatar_url": user.avatar_url
+    }
+    return {
+        "authenticated": True,
+        "user": user_dict,
+        **user_dict
     }
 
 
@@ -353,17 +353,30 @@ def logout_endpoint(response: Response):
 
 
 @app.post("/api/auth/mock-login")
-def mock_login_endpoint(response: Response):
+def mock_login_endpoint(response: Response, login: Optional[str] = None):
     """
-    Instantly authenticates a mock GSoC Contributor for local development/testing.
+    Instantly authenticates for development/testing.
+    Defaults to gsoc-contributor, or logs in as a specified user (e.g. ShrijalDubey) if requested.
     """
     user_id = 9919
-    login = "gsoc-contributor"
+    user_login = login or "gsoc-contributor"
     name = "GSoC Contributor"
     email = "contributor@summerofcode.withgoogle.com"
     avatar_url = "https://avatars.githubusercontent.com/u/9919?v=4"
     access_token = "mock_access_token_gsoc_123"
-    
+
+    if login:
+        with get_db_connection() as conn:
+            real_user = conn.execute(
+                "SELECT id, login, name, email, avatar_url FROM users WHERE login = ?", (login,)
+            ).fetchone()
+            if real_user:
+                user_id = real_user.id
+                user_login = real_user.login
+                name = real_user.name or real_user.login
+                email = real_user.email or f"{real_user.login}@github.com"
+                avatar_url = real_user.avatar_url or f"https://avatars.githubusercontent.com/u/{real_user.id}?v=4"
+
     now = datetime.datetime.now(datetime.timezone.utc).isoformat()
     encrypted_token = encrypt_token(access_token)
     with get_db_connection() as conn:
@@ -375,7 +388,7 @@ def mock_login_endpoint(response: Response):
                 SET login = ?, avatar_url = ?, name = ?, email = ?, encrypted_access_token = ?, updated_at = ?
                 WHERE id = ?
                 """,
-                (login, avatar_url, name, email, encrypted_token, now, user_id)
+                (user_login, avatar_url, name, email, encrypted_token, now, user_id)
             )
         else:
             conn.execute(
@@ -383,7 +396,7 @@ def mock_login_endpoint(response: Response):
                 INSERT INTO users (id, login, avatar_url, name, email, encrypted_access_token, created_at, updated_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (user_id, login, avatar_url, name, email, encrypted_token, now, now)
+                (user_id, user_login, avatar_url, name, email, encrypted_token, now, now)
             )
             
     try:
@@ -393,12 +406,17 @@ def mock_login_endpoint(response: Response):
         pass
         
     set_session_cookie(response, user_id)
-    return {
+    user_dict = {
         "id": user_id,
-        "login": login,
+        "login": user_login,
         "name": name,
         "email": email,
         "avatar_url": avatar_url
+    }
+    return {
+        "authenticated": True,
+        "user": user_dict,
+        **user_dict
     }
 
 
@@ -481,6 +499,216 @@ def update_user_profile_endpoint(payload: UserProfileUpdateRequest, request: Req
             )
 
     return {"status": "ok"}
+
+
+@app.post("/api/user/profile/refresh")
+def refresh_user_profile_endpoint(request: Request):
+    """
+    Re-scans GitHub metadata to update the user's detected skills profile.
+    """
+    user_id = get_session_user_id(request)
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+
+    from backend.security.encryption import decrypt_token
+    from backend.services.personalization import derive_github_profile
+
+    token = "mock_access_token_123"
+    with get_db_connection() as conn:
+        user_row = conn.execute("SELECT encrypted_access_token FROM users WHERE id = ?", (user_id,)).fetchone()
+        if user_row and user_row["encrypted_access_token"]:
+            try:
+                token = decrypt_token(user_row["encrypted_access_token"])
+            except Exception:
+                token = "mock_access_token_123"
+
+    try:
+        derive_github_profile(user_id, token)
+    except Exception as e:
+        logger.error(f"Failed to refresh user profile: {e}", exc_info=True)
+
+    return get_user_profile_endpoint(request)
+
+
+class UserRepoHistoryRequest(BaseModel):
+    repo_url: str
+    owner: Optional[str] = None
+    repo: Optional[str] = None
+    files_count: Optional[int] = None
+    issues_count: Optional[int] = None
+
+
+class UserPreferencesRequest(BaseModel):
+    preferences: dict
+
+
+@app.get("/api/user/history")
+def get_user_history_endpoint(request: Request):
+    """
+    Retrieves the repository load history for the authenticated user from PostgreSQL.
+    """
+    user_id = get_session_user_id(request)
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
+    with get_db_connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, repo_url, owner, repo, loaded_at, files_count, issues_count
+            FROM user_repo_history
+            WHERE user_id = ?
+            ORDER BY loaded_at DESC
+            LIMIT 50
+            """,
+            (user_id,)
+        ).fetchall()
+
+    history = []
+    for r in rows:
+        history.append({
+            "id": r["id"],
+            "url": r["repo_url"],
+            "owner": r["owner"],
+            "repo": r["repo"],
+            "loadedAt": r["loaded_at"],
+            "filesCount": r["files_count"],
+            "issuesCount": r["issues_count"],
+        })
+    return {"history": history}
+
+
+@app.post("/api/user/history")
+def add_user_history_endpoint(payload: UserRepoHistoryRequest, request: Request):
+    """
+    Persists or updates a loaded repository in the user's history in PostgreSQL.
+    """
+    user_id = get_session_user_id(request)
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
+    url = payload.repo_url.strip().rstrip("/")
+    if not url:
+        raise HTTPException(status_code=400, detail="Invalid repository URL")
+
+    # Determine owner and repo if not provided
+    owner = payload.owner
+    repo = payload.repo
+    if not owner or not repo:
+        from backend.services.ingestion import parse_github_url
+        try:
+            parsed_owner, parsed_repo = parse_github_url(url)
+            owner = owner or parsed_owner
+            repo = repo or parsed_repo
+        except Exception:
+            owner = owner or "unknown"
+            repo = repo or "unknown"
+
+    now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+
+    with get_db_connection() as conn:
+        existing = conn.execute(
+            "SELECT id, files_count, issues_count FROM user_repo_history WHERE user_id = ? AND repo_url = ?",
+            (user_id, url)
+        ).fetchone()
+
+        if existing:
+            f_count = payload.files_count if payload.files_count is not None else existing["files_count"]
+            i_count = payload.issues_count if payload.issues_count is not None else existing["issues_count"]
+            conn.execute(
+                """
+                UPDATE user_repo_history 
+                SET loaded_at = ?, owner = ?, repo = ?, files_count = ?, issues_count = ?
+                WHERE user_id = ? AND repo_url = ?
+                """,
+                (now, owner, repo, f_count, i_count, user_id, url)
+            )
+        else:
+            conn.execute(
+                """
+                INSERT INTO user_repo_history (user_id, repo_url, owner, repo, loaded_at, files_count, issues_count)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (user_id, url, owner, repo, now, payload.files_count, payload.issues_count)
+            )
+
+    return {"status": "ok", "url": url}
+
+
+@app.delete("/api/user/history")
+def delete_user_history_endpoint(url: str, request: Request):
+    """
+    Removes a repository from the user's history in PostgreSQL.
+    """
+    user_id = get_session_user_id(request)
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
+    clean_url = url.strip().rstrip("/")
+    with get_db_connection() as conn:
+        conn.execute(
+            "DELETE FROM user_repo_history WHERE user_id = ? AND repo_url = ?",
+            (user_id, clean_url)
+        )
+
+    return {"status": "ok", "url": clean_url}
+
+
+@app.get("/api/user/preferences")
+def get_user_preferences_endpoint(request: Request):
+    """
+    Retrieves stored UI and filter preferences for the authenticated user from PostgreSQL.
+    """
+    user_id = get_session_user_id(request)
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
+    with get_db_connection() as conn:
+        row = conn.execute(
+            "SELECT preferences FROM user_preferences WHERE user_id = ?",
+            (user_id,)
+        ).fetchone()
+
+    if not row or not row["preferences"]:
+        return {"preferences": {}}
+
+    try:
+        prefs = json.loads(row["preferences"])
+    except Exception:
+        prefs = {}
+
+    return {"preferences": prefs}
+
+
+@app.post("/api/user/preferences")
+def update_user_preferences_endpoint(payload: UserPreferencesRequest, request: Request):
+    """
+    Stores or updates UI and filter preferences for the authenticated user in PostgreSQL.
+    """
+    user_id = get_session_user_id(request)
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
+    now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    pref_str = json.dumps(payload.preferences)
+
+    with get_db_connection() as conn:
+        existing = conn.execute(
+            "SELECT user_id FROM user_preferences WHERE user_id = ?",
+            (user_id,)
+        ).fetchone()
+
+        if existing:
+            conn.execute(
+                "UPDATE user_preferences SET preferences = ?, updated_at = ? WHERE user_id = ?",
+                (pref_str, now, user_id)
+            )
+        else:
+            conn.execute(
+                "INSERT INTO user_preferences (user_id, preferences, updated_at) VALUES (?, ?, ?)",
+                (user_id, pref_str, now)
+            )
+
+    return {"status": "ok", "preferences": payload.preferences}
 
 def run_ingestion_background(url: str, force_refresh: bool):
     from backend.services.ingestion import ingest_repository
@@ -844,18 +1072,160 @@ def unclaim_issue_endpoint(issue_id: int, request: Request):
 
 @app.get("/api/user/claims")
 def get_user_claims_endpoint(request: Request):
-    """Returns all issue IDs claimed by the current authenticated user."""
+    """Returns all issues claimed across all repositories by the current authenticated user."""
     user_id = get_session_user_id(request)
     if not user_id:
         raise HTTPException(status_code=401, detail="Authentication required")
 
     with get_db_connection() as conn:
         rows = conn.execute(
-            "SELECT issue_id, repo_id, claimed_at FROM issue_claims WHERE user_id = ? ORDER BY claimed_at DESC",
+            """
+            SELECT 
+                c.issue_id, c.repo_id, c.claimed_at,
+                i.number as issue_number, i.title as issue_title, i.difficulty,
+                i.difficulty_score, i.first_pr_confidence, i.labels, i.is_stale,
+                r.owner as repo_owner, r.repo as repo_name, r.default_branch
+            FROM issue_claims c
+            LEFT JOIN issues i ON i.id = c.issue_id AND i.repo_id = c.repo_id
+            LEFT JOIN repositories r ON r.id = c.repo_id
+            WHERE c.user_id = ?
+            ORDER BY c.claimed_at DESC
+            """,
             (user_id,)
         ).fetchall()
 
-    return {"claims": [dict(r) for r in rows]}
+    claims = []
+    for r in rows:
+        d = dict(r)
+        if isinstance(d.get("labels"), str):
+            try:
+                d["labels"] = json.loads(d["labels"])
+            except Exception:
+                d["labels"] = []
+        elif not d.get("labels"):
+            d["labels"] = []
+        claims.append(d)
+
+    return {"claims": claims}
+
+
+_gsoc_orgs_cache = None
+
+def _get_gsoc_orgs_data():
+    global _gsoc_orgs_cache
+    if _gsoc_orgs_cache is not None:
+        return _gsoc_orgs_cache
+    candidates = [
+        Path(__file__).parent / "data" / "gsoc_organizations_all.json",
+        Path(__file__).parent.parent / "util" / "gsoc_organizations_full.json",
+        Path(__file__).parent.parent / "util" / "gsoc2026_organizations.json",
+    ]
+    orgs_path = next((p for p in candidates if p.exists()), None)
+    if not orgs_path:
+        return []
+    try:
+        _gsoc_orgs_cache = json.loads(orgs_path.read_text(encoding="utf-8"))
+        return _gsoc_orgs_cache
+    except Exception as e:
+        logger.error(f"Failed to read organizations json: {e}")
+        return []
+
+
+@app.get("/api/gsoc/organizations")
+def get_gsoc_organizations_endpoint(
+    q: Optional[str] = None,
+    category: Optional[str] = None,
+    tech: Optional[str] = None,
+    year: Optional[str] = None,
+    include_projects: bool = False
+):
+    """
+    Returns the list of GSoC accepted organizations across 2016-2026,
+    supporting optional search query, category filter, tech filter, and year filter.
+    """
+    data = _get_gsoc_orgs_data()
+    if not data:
+        return {"organizations": [], "total_count": 0, "count": 0}
+
+    filtered = data
+
+    # Year filter
+    if year and year.lower() != "all":
+        y_str = str(year).strip()
+        filtered = [
+            o for o in filtered
+            if y_str in (o.get("years_participated") or list(o.get("years", {}).keys()))
+        ]
+
+    # Category filter
+    if category and category.lower() != "all":
+        cat_lower = category.lower()
+        filtered = [
+            o for o in filtered
+            if any(cat_lower in c.lower() for c in (o.get("categories") or [o.get("category", "")]))
+        ]
+
+    # Tech filter
+    if tech and tech.lower() != "all":
+        tech_lower = tech.lower()
+        filtered = [
+            o for o in filtered
+            if any(tech_lower in t.lower() for t in (o.get("tech_tags") or o.get("technologies") or []))
+        ]
+
+    # Free text search
+    if q and q.strip():
+        query = q.strip().lower()
+        filtered = [
+            o for o in filtered
+            if query in (o.get("name") or "").lower()
+            or query in (o.get("tagline") or "").lower()
+            or query in (o.get("description") or "").lower()
+            or any(query in t.lower() for t in (o.get("tech_tags") or o.get("technologies") or []))
+            or any(query in t.lower() for t in (o.get("topic_tags") or o.get("topics") or []))
+        ]
+
+    # If include_projects is False, strip detailed project lists to minimize payload
+    if not include_projects:
+        cleaned_list = []
+        for o in filtered:
+            item = dict(o)
+            if "years" in item:
+                item["years_summary"] = {
+                    y: {"num_projects": ydata.get("num_projects", 0), "projects_url": ydata.get("projects_url")}
+                    for y, ydata in item["years"].items()
+                }
+                del item["years"]
+            cleaned_list.append(item)
+        return {"organizations": cleaned_list, "total_count": len(data), "count": len(cleaned_list)}
+
+    return {"organizations": filtered, "total_count": len(data), "count": len(filtered)}
+
+
+@app.get("/api/gsoc/organizations/{slug}")
+def get_gsoc_organization_detail_endpoint(slug: str):
+    """
+    Returns full details for a single GSoC organization, including all its past projects.
+    """
+    data = _get_gsoc_orgs_data()
+    if not data:
+        raise HTTPException(status_code=404, detail="Organizations data not found")
+
+    slug_lower = slug.lower().strip()
+    norm_slug = re.sub(r"[^a-z0-9]", "", slug_lower)
+
+    target = next((
+        o for o in data
+        if o.get("slug", "").lower() == slug_lower
+        or re.sub(r"[^a-zA-Z0-9]+", "-", o.get("name", "")).strip("-").lower() == slug_lower
+        or re.sub(r"[^a-z0-9]", "", (o.get("slug") or "").lower()) == norm_slug
+        or re.sub(r"[^a-z0-9]", "", (o.get("name") or "").lower()) == norm_slug
+    ), None)
+
+    if not target:
+        raise HTTPException(status_code=404, detail=f"Organization '{slug}' not found")
+
+    return target
 
 
 def _slugify_title(title: str) -> str:

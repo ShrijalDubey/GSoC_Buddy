@@ -95,15 +95,6 @@ export default function IssuesTab({
         </div>
       </div>
 
-      {selectedIssue && (
-        <div className="active-issue-banner">
-          <span>Focusing issue #{selectedIssue.number}</span>
-          <button className="banner-clear-btn" onClick={() => onSelectIssue(null)}>
-            View full graph ✕
-          </button>
-        </div>
-      )}
-
       <div className="issue-list">
         {visibleFiltered.map((iss) => {
           const conf  = Math.round((iss.first_pr_confidence || 0) * 100);

@@ -47,8 +47,9 @@ export function useRepoData(flash) {
       setGraph(g);
       setIssues(iss);
       setHealth(h);
+      setIngestStatus({ stage: "completed", progress: 100 });
       flash(`Loaded ${repo.owner}/${repo.repo}`);
-      return iss[0] || null;
+      return { success: true, firstIssue: iss[0] || null, repo, graph: g, issues: iss, health: h };
     } catch (err) {
       flash(err.message, "error");
       return null;

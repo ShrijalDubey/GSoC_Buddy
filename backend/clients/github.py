@@ -139,6 +139,28 @@ class GitHubClient:
                 break
             page += 1
 
+        # Ensure newcomer-friendly issues are included even if not recently active
+        seen_ids = {iss["id"] for iss in all_issues if isinstance(iss, dict) and "id" in iss}
+        if len(all_issues) < max_issues:
+            for label in ("good first issue", "help wanted"):
+                if len(all_issues) >= max_issues:
+                    break
+                try:
+                    extra = self._request(
+                        "GET",
+                        f"repos/{owner}/{repo}/issues",
+                        params={"state": "open", "labels": label, "per_page": 30}
+                    )
+                    if isinstance(extra, list):
+                        for iss in extra:
+                            if isinstance(iss, dict) and iss.get("id") not in seen_ids:
+                                seen_ids.add(iss["id"])
+                                all_issues.append(iss)
+                                if len(all_issues) >= max_issues:
+                                    break
+                except Exception as e:
+                    logger.debug(f"Optional fetch for {label} issues failed: {e}")
+
         return all_issues[:max_issues]
 
     def search_repositories(self, query: str) -> Dict[str, Any]:

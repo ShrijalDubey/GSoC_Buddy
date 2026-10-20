@@ -189,6 +189,33 @@ class DBIssueDifficultyFeedback(Base):
     created_at = Column(String(50), nullable=False)
 
 
+class DBUserRepoHistory(Base):
+    """Tracks repository search and load history for authenticated users."""
+    __tablename__ = 'user_repo_history'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(BigInteger, ForeignKey('users.id', ondelete='CASCADE'), nullable=False)
+    repo_url = Column(String(512), nullable=False)
+    owner = Column(String(255), nullable=False)
+    repo = Column(String(255), nullable=False)
+    loaded_at = Column(String(50), nullable=False)
+    files_count = Column(Integer, nullable=True)
+    issues_count = Column(Integer, nullable=True)
+
+    __table_args__ = (
+        UniqueConstraint('user_id', 'repo_url', name='uq_user_repo_history'),
+    )
+
+
+class DBUserPreference(Base):
+    """Stores UI, visualization and filter preferences for authenticated users."""
+    __tablename__ = 'user_preferences'
+
+    user_id = Column(BigInteger, ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+    preferences = Column(Text, default='{}')  # JSON string
+    updated_at = Column(String(50), nullable=False)
+
+
 # ── SQLite Compatibility Wrappers for PostgreSQL ──
 
 class PostgresRow(dict):
@@ -233,6 +260,30 @@ class PostgresCursor:
             
         return self
 
+    def executemany(self, sql, seq_of_params):
+        if not seq_of_params:
+            return self
+
+        sample_params = seq_of_params[0]
+        if not isinstance(sample_params, (list, tuple)):
+            sample_params = (sample_params,)
+
+        sql_clean, _ = convert_sql_and_params(sql, sample_params)
+
+        num_params = len(sample_params)
+        param_dicts = []
+        for params in seq_of_params:
+            if not isinstance(params, (list, tuple)):
+                params = (params,)
+            p_dict = {f"p_{i}": params[i] for i in range(min(len(params), num_params))}
+            param_dicts.append(p_dict)
+
+        self._session.execute(text(sql_clean), param_dicts)
+        self._rows = []
+        self._index = 0
+        self._lastrowid = None
+        return self
+
     def fetchone(self):
         if self._index < len(self._rows):
             row = self._rows[self._index]
@@ -255,6 +306,11 @@ class PostgresConnectionWrapper:
     def execute(self, sql, params=None):
         cursor = PostgresCursor(self._session)
         cursor.execute(sql, params)
+        return cursor
+
+    def executemany(self, sql, seq_of_params):
+        cursor = PostgresCursor(self._session)
+        cursor.executemany(sql, seq_of_params)
         return cursor
 
     def commit(self):
