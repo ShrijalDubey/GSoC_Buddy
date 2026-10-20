@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     database_url: str = Field(default="postgresql://postgres:postgres@localhost:5432/atlo", validation_alias="DATABASE_URL")
     github_client_id: str = Field(default="", validation_alias="GITHUB_CLIENT_ID")
     github_client_secret: str = Field(default="", validation_alias="GITHUB_CLIENT_SECRET")
+    github_redirect_uri: str = Field(default="", validation_alias="GITHUB_REDIRECT_URI")
     encryption_key: str = Field(default="", validation_alias="ENCRYPTION_KEY")
     jwt_secret: str = Field(default="jwt_fallback_secret_key_123", validation_alias="JWT_SECRET")
 

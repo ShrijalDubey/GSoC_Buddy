@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
-import { AlignLeft, MapPin, Zap, Bot, ThumbsUp, ThumbsDown, Calendar, MessageSquare, User, Tag, GitBranch, Clipboard, Check, ExternalLink, Bookmark, BookmarkCheck } from "lucide-react";
+import { AlignLeft, MapPin, Zap, Bot, Calendar, MessageSquare, User, Tag, GitBranch, Clipboard, Check, ExternalLink, Bookmark, BookmarkCheck } from "lucide-react";
 import { SafeText } from "../../utils/SafeText";
-import { describeBlastRadius } from "../../utils/graph";
+import { computeBlastImpactScore, describeBlastRadius } from "../../utils/graph";
 
 function formatDate(dateStr) {
   if (!dateStr) return "N/A";
@@ -91,7 +91,8 @@ export default function DetailTab({ selectedIssue, graph, busy, onExplain, onFee
   }
 
   const conf = Math.round((selectedIssue.first_pr_confidence || 0) * 100);
-  const blast = describeBlastRadius(selectedIssue, graph);
+  const blastScore = computeBlastImpactScore(selectedIssue, graph);
+  const blast = blastScore > 0 ? describeBlastRadius(blastScore) : null;
   const formattedCreated = formatDate(selectedIssue.created_at);
   const formattedUpdated = formatDate(selectedIssue.updated_at);
 
@@ -332,7 +333,14 @@ export default function DetailTab({ selectedIssue, graph, busy, onExplain, onFee
       </div>
 
       {/* Blast Radius Section */}
-      {blast && <div className="blast-text" style={{ marginTop: 16 }}><Zap size={12} /> {blast}</div>}
+      {blast && (
+        <div className="blast-text" style={{ marginTop: 16, borderColor: `${blast.color}55` }}>
+          <Zap size={12} style={{ color: blast.color }} />
+          <span>
+            <strong style={{ color: blast.color }}>{blast.label}</strong> ({blastScore}/100) — based on graph centrality &amp; dependencies
+          </span>
+        </div>
+      )}
 
       {/* Description Section */}
       <div className="detail-meta-section" style={{ marginTop: 16 }}>
@@ -348,9 +356,10 @@ export default function DetailTab({ selectedIssue, graph, busy, onExplain, onFee
         {selectedIssue.mappings?.length ? (
           <div className="file-map-list">
             {selectedIssue.mappings.map((m) => {
-              const c = Math.round(m.confidence * 100);
-              const fname = m.file_path.split("/").pop();
-              const fdir = m.file_path.substring(0, m.file_path.lastIndexOf("/") + 1);
+              const c = Math.round((m.confidence || 0) * 100);
+              const pathStr = m.file_path || "";
+              const fname = pathStr.split("/").pop() || pathStr;
+              const fdir = pathStr.includes("/") ? pathStr.substring(0, pathStr.lastIndexOf("/") + 1) : "";
               const tier = c >= 85 ? "Strong match" : c >= 65 ? "Likely match" : "Possible match";
               return (
                 <div key={m.file_path} className="fmc">
@@ -370,22 +379,6 @@ export default function DetailTab({ selectedIssue, graph, busy, onExplain, onFee
                     <button className="focus-btn" onClick={() => onFocusFile(m.file_path)}>
                       <MapPin size={10} /> Locate on map
                     </button>
-                    <div className="thumb-row">
-                      <button
-                        className={`thumb-btn ${m.user_feedback === 'up' ? 'active' : ''}`}
-                        title="Good mapping"
-                        onClick={() => onFeedback(selectedIssue, m.file_path, "up")}
-                      >
-                        <ThumbsUp size={10} />
-                      </button>
-                      <button
-                        className={`thumb-btn ${m.user_feedback === 'down' ? 'active' : ''}`}
-                        title="Bad mapping"
-                        onClick={() => onFeedback(selectedIssue, m.file_path, "down")}
-                      >
-                        <ThumbsDown size={10} />
-                      </button>
-                    </div>
                   </div>
                 </div>
               );

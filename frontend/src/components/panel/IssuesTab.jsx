@@ -27,8 +27,10 @@ export default function IssuesTab({
     setVisibleCount(50);
   }, [q, sort, diff, labelF, groupFilter]);
 
-  const visibleFiltered = filtered.slice(0, visibleCount);
-  if (!issues.length) {
+  const safeFiltered = Array.isArray(filtered) ? filtered : [];
+  const safeIssues = Array.isArray(issues) ? issues : [];
+  const visibleFiltered = safeFiltered.slice(0, visibleCount);
+  if (!safeIssues.length) {
     return <div className="empty-state">{activeRepo ? "No issues found for this repository." : "Load a repository first."}</div>;
   }
 
@@ -37,7 +39,10 @@ export default function IssuesTab({
 
   // Count groups for filter pills
   const groupCounts = { "good-first-issue": 0, "stale": 0, "needs-triage": 0, "open": 0 };
-  for (const iss of issues) groupCounts[iss.group || "open"] = (groupCounts[iss.group || "open"] || 0) + 1;
+  for (const iss of safeIssues) {
+    const grp = iss.group || "open";
+    groupCounts[grp] = (groupCounts[grp] || 0) + 1;
+  }
 
   return (
     <>
@@ -66,8 +71,8 @@ export default function IssuesTab({
         <div className="group-pill-row">
           {[null, "good-first-issue", "stale", "needs-triage"].map((g) => {
             const meta = g ? GROUP_META[g] : null;
-            const cnt  = g ? (groupCounts[g] || 0) : issues.length;
-            const label = g ? `${meta.emoji} ${meta.label}` : "All";
+            const cnt  = g ? (groupCounts[g] || 0) : safeIssues.length;
+            const label = g ? (meta ? `${meta.emoji} ${meta.label}` : g) : "All";
             return (
               <button
                 key={g ?? "all"}
@@ -81,7 +86,7 @@ export default function IssuesTab({
         </div>
 
         <div className="issues-meta">
-          <span className="issue-count-badge"><CircleDot size={10} /> {filtered.length} of {issues.length}</span>
+          <span className="issue-count-badge"><CircleDot size={10} /> {safeFiltered.length} of {safeIssues.length}</span>
           {selectedIssue && (
             <button className="banner-clear-btn" onClick={() => onSelectIssue(null)}>
               Deselect issue
@@ -104,7 +109,7 @@ export default function IssuesTab({
           const conf  = Math.round((iss.first_pr_confidence || 0) * 100);
           const isSel = selectedIssue?.id === iss.id;
           const group = iss.group || "open";
-          const gMeta = GROUP_META[group];
+          const gMeta = GROUP_META[group] || { label: group, cls: "", emoji: "" };
           const hasDups = iss.duplicate_ids?.length > 0;
 
           return (
@@ -113,15 +118,15 @@ export default function IssuesTab({
                 <span className="ic-num">#{iss.number}</span>
                 <div className="ic-badges">
                   <span
-                    className={`badge badge-${iss.difficulty}`}
-                    title={iss.difficulty_reasons?.length ? `Difficulty factors:\n• ${iss.difficulty_reasons.join('\n• ')}` : iss.difficulty}
+                    className={`badge badge-${iss.difficulty || 'medium'}`}
+                    title={iss.difficulty_reasons?.length ? `Difficulty factors:\n• ${iss.difficulty_reasons.join('\n• ')}` : (iss.difficulty || 'medium')}
                   >
-                    {iss.difficulty}
+                    {iss.difficulty || 'medium'}
                   </span>
                   {iss.difficulty_confidence !== undefined && iss.difficulty_confidence !== null && iss.difficulty_confidence < 0.6 && (
                     <span className="badge badge-uncertain" title="Low difficulty classification confidence">~uncertain</span>
                   )}
-                  {group !== "open" && (
+                  {group !== "open" && gMeta?.label && (
                     <span className={`badge-group ${gMeta.cls}`}>{gMeta.emoji} {gMeta.label}</span>
                   )}
                 </div>

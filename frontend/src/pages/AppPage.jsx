@@ -24,22 +24,52 @@ export default function AppPage() {
   };
 
   const [user, setUser] = useState(null);
+  const [history, setHistory] = useState([]);
 
+  // Load current authenticated user with credentials
   useEffect(() => {
-    fetch("/api/auth/me")
+    const params = new URLSearchParams(window.location.search);
+    const authErr = params.get("auth_error");
+    if (authErr) {
+      flash(`GitHub Authentication: ${authErr.replace(/_/g, " ")}`, "error");
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+
+    fetch("/api/auth/me", { credentials: "include" })
       .then((res) => {
         if (res.ok) return res.json();
         throw new Error("Unauthenticated");
       })
-      .then((data) => setUser(data))
+      .then((data) => {
+        setUser(data);
+        if (data?.login) {
+          flash(`Welcome back, ${data.name || data.login}!`);
+        }
+      })
       .catch(() => setUser(null));
   }, []);
 
+  // Sync saved history strictly when user is authenticated
+  useEffect(() => {
+    if (user?.id) {
+      try {
+        const saved = localStorage.getItem(`gsoc_buddy_history_${user.id}`);
+        if (saved) setHistory(JSON.parse(saved));
+        else setHistory([]);
+      } catch {
+        setHistory([]);
+      }
+    } else {
+      setHistory([]);
+    }
+  }, [user?.id]);
+
   async function handleLogout() {
     try {
-      const res = await fetch("/api/auth/logout", { method: "POST" });
+      const res = await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
       if (res.ok) {
         setUser(null);
+        setHistory([]);
         flash("Logged out successfully");
       }
     } catch (e) {
@@ -47,10 +77,24 @@ export default function AppPage() {
     }
   }
 
+  async function handleMockLogin() {
+    try {
+      const res = await fetch("/api/auth/mock-login", { method: "POST", credentials: "include" });
+      if (res.ok) {
+        const data = await res.json();
+        setUser(data);
+        flash(`Signed in as ${data.name || data.login}`);
+      }
+    } catch {
+      flash("Demo login failed", "error");
+    }
+  }
+
   const {
     repoUrl, setRepoUrl, activeRepo, graph, issues, health, busy, ingest, explain, feedback, doExport,
     repoExplanation, explainRepo, clearRepoExplanation, ingestStatus,
   } = useRepoData(flash);
+
   const [explainOpen, setExplainOpen] = useState(false);
   async function handleExplainRepo() {
     setExplainOpen(true);
@@ -58,19 +102,6 @@ export default function AppPage() {
     await explainRepo();
   }
   const { panelWidth, startResize } = usePanelResize();
-
-  const [theme, setTheme] = useState(() => {
-    return localStorage.getItem("theme") || "light";
-  });
-
-  useEffect(() => {
-    document.documentElement.setAttribute("data-theme", theme);
-    localStorage.setItem("theme", theme);
-  }, [theme]);
-
-  const toggleTheme = () => {
-    setTheme((t) => (t === "light" ? "dark" : "light"));
-  };
 
   const [selectedIssue, setSelectedIssue] = useState(null);
   const [focusedFile, setFocusedFile] = useState(null);
@@ -84,10 +115,58 @@ export default function AppPage() {
   const [labelF, setLabelF] = useState("");
   const [groupFilter, setGroupFilter] = useState(null);
 
-  async function handleIngest() {
-    const firstIssue = await ingest();
+  async function handleIngest(targetUrl = null) {
+    const urlToLoad = targetUrl || repoUrl;
+    if (targetUrl) {
+      setRepoUrl(targetUrl);
+    }
+    const firstIssue = await ingest(targetUrl);
     setSelectedIssue(firstIssue);
     setTab("issues");
+
+    // Only persist history if user is logged in
+    if (user?.id && urlToLoad) {
+      const cleaned = urlToLoad.trim().replace(/\/$/, "");
+      const cleanPath = cleaned.replace(/^https?:\/\/github\.com\//, "");
+      const parts = cleanPath.split("/").filter(Boolean);
+      const owner = parts[0] || "repo";
+      const repoName = parts[1] || "";
+
+      setHistory((prev) => {
+        const filtered = prev.filter((h) => h.url.toLowerCase() !== cleaned.toLowerCase());
+        const updated = [
+          {
+            url: cleaned,
+            owner,
+            repo: repoName,
+            loadedAt: new Date().toISOString(),
+          },
+          ...filtered,
+        ].slice(0, 15);
+
+        try {
+          localStorage.setItem(`gsoc_buddy_history_${user.id}`, JSON.stringify(updated));
+        } catch {}
+        return updated;
+      });
+    }
+  }
+
+  function handleRemoveHistory(urlToRemove) {
+    if (!user?.id) return;
+    setHistory((prev) => {
+      const updated = prev.filter((h) => h.url !== urlToRemove);
+      try {
+        localStorage.setItem(`gsoc_buddy_history_${user.id}`, JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
+    flash("Repository removed from history");
+  }
+
+  async function handleSelectHistory(url) {
+    setRepoUrl(url);
+    await handleIngest(url);
   }
 
   function selectIssue(issue) {
@@ -131,7 +210,9 @@ export default function AppPage() {
   return (
     <div className={`app-shell${panelOpen ? "" : " panel-collapsed"}`} style={{ "--panel-w": `${panelWidth}px` }}>
       <Header
-        activeRepo={activeRepo} graph={graph} issues={issues}
+        activeRepo={activeRepo}
+        graph={graph}
+        issues={issues}
         onExportJson={() => doExport("json", selectedIssue)}
         onExportHtml={async () => {
           if (!activeRepo) return;
@@ -143,7 +224,7 @@ export default function AppPage() {
               const url = URL.createObjectURL(blob);
               const a = document.createElement("a");
               a.href = url;
-              a.download = `atlo-export-${activeRepo.owner}-${activeRepo.repo}.html`;
+              a.download = `gsoc-buddy-export-${activeRepo.owner}-${activeRepo.repo}.html`;
               document.body.appendChild(a);
               a.click();
               document.body.removeChild(a);
@@ -174,16 +255,20 @@ export default function AppPage() {
         explaining={busy === "explain-repo"}
         user={user}
         onLogout={handleLogout}
-        theme={theme}
-        onToggleTheme={toggleTheme}
+        onMockLogin={handleMockLogin}
       />
+
+      {/* Backdrop overlay on mobile when panel is expanded */}
+      {panelOpen && (
+        <div className="mobile-panel-backdrop" onClick={() => setPanelOpen(false)} />
+      )}
 
       <LeftPanel
         panelOpen={panelOpen} setPanelOpen={setPanelOpen}
         tab={tab} setTab={setTab} onStartResize={startResize}
         issuesCount={issues.length}
         repoUrl={repoUrl} setRepoUrl={setRepoUrl} activeRepo={activeRepo}
-        graph={graph} issues={issues} busy={busy} onIngest={handleIngest}
+        graph={graph} issues={issues} busy={busy} onIngest={() => handleIngest()}
         filtered={filtered} selectedIssue={selectedIssue} onSelectIssue={selectIssue}
         q={q} setQ={setQ} sort={sort} setSort={setSort} diff={diff} setDiff={setDiff}
         user={user} flash={flash}
@@ -193,6 +278,10 @@ export default function AppPage() {
         onFeedback={feedback}
         onFocusFile={setFocusedFile}
         health={health}
+        history={history}
+        onRemoveHistory={handleRemoveHistory}
+        onSelectHistory={handleSelectHistory}
+        onMockLogin={handleMockLogin}
       />
 
       <div className="map-viewport">
@@ -205,17 +294,17 @@ export default function AppPage() {
           activeRepo={activeRepo}
           colorMode={colorMode}
           onColorModeChange={setColorMode}
-          theme={theme}
         />
       </div>
 
-      <LoadingOverlay show={busy === "ingest"} stage={ingestStatus?.stage} progress={ingestStatus?.progress} theme={theme} />
+      <LoadingOverlay show={busy === "ingest"} stage={ingestStatus?.stage} progress={ingestStatus?.progress} />
       <Toast toast={toast} />
       <ExplainRepoModal
         open={explainOpen}
         loading={busy === "explain-repo"}
         text={repoExplanation}
         onClose={() => setExplainOpen(false)}
+        activeRepo={activeRepo}
       />
     </div>
   );

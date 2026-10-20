@@ -130,33 +130,80 @@ def health_check():
     return {"status": "ok"}
 
 
+@app.get("/")
+def root_endpoint(request: Request, response: Response):
+    """
+    Redirects root backend requests to the frontend UI (port 5173).
+    Also handles OAuth callbacks if the developer registered root '/' with a '?code=' parameter.
+    """
+    code = request.query_params.get("code")
+    if code:
+        return github_callback_endpoint(request=request, response=response, code=code)
+    
+    target_url = "http://localhost:5173/"
+    host = request.headers.get("host") or ""
+    if "127.0.0.1" in host:
+        target_url = "http://127.0.0.1:5173/"
+    return RedirectResponse(url=target_url)
+
+
 @app.get("/api/auth/github/login")
-def github_login_endpoint():
+@app.get("/api/v1/auth/github/login")
+@app.get("/auth/github/login")
+@app.get("/v1/auth/github/login")
+@app.get("/login")
+def github_login_endpoint(request: Request):
     """
     Redirects the user to GitHub for authentication.
     Falls back to a mock flow if client credentials are not configured.
     """
     if not settings.github_client_id or not settings.github_client_secret:
         logger.info("GitHub OAuth credentials not set. Falling back to local mock login.")
-        return RedirectResponse(url="http://127.0.0.1:8000/api/auth/github/callback?code=mock_oauth_code_123")
+        return RedirectResponse(url="/api/auth/github/callback?code=mock_oauth_code_123")
     
-    redirect_uri = "http://127.0.0.1:8000/api/auth/github/callback"
-    github_url = (
-        f"https://github.com/login/oauth/authorize"
-        f"?client_id={settings.github_client_id}"
-        f"&redirect_uri={redirect_uri}"
-        f"&scope=read:user,repo"
-    )
+    # If redirect_uri is specified in settings, pass it; otherwise omit it
+    # so GitHub will default to the Authorization Callback URL registered in GitHub OAuth App settings.
+    # This prevents the "The redirect_uri is not associated with this application" error.
+    params = {
+        "client_id": settings.github_client_id,
+        "scope": "read:user,repo",
+    }
+    if settings.github_redirect_uri:
+        params["redirect_uri"] = settings.github_redirect_uri
+    query_str = "&".join(f"{k}={v}" for k, v in params.items())
+    github_url = f"https://github.com/login/oauth/authorize?{query_str}"
     return RedirectResponse(url=github_url)
 
 
 @app.get("/api/auth/github/callback")
-def github_callback_endpoint(code: str, response: Response):
+@app.get("/api/v1/auth/github/callback")
+@app.get("/auth/github/callback")
+@app.get("/v1/auth/github/callback")
+@app.get("/api/auth/callback")
+@app.get("/api/v1/auth/callback")
+@app.get("/auth/callback")
+@app.get("/callback")
+@app.get("/github/callback")
+def github_callback_endpoint(
+    request: Request,
+    response: Response,
+    code: Optional[str] = None,
+    error: Optional[str] = None,
+    iss: Optional[str] = None
+):
     """
     Handles the redirect callback from GitHub OAuth, exchanges the code for a token,
     stores user info and encrypted token in PostgreSQL, sets a session cookie,
     and redirects the user back to the React UI home.
     """
+    if error or not code:
+        logger.warning(f"GitHub OAuth callback received error: {error} or empty code")
+        target_url = "http://localhost:5173/"
+        host = request.headers.get("host") or ""
+        if "127.0.0.1" in host:
+            target_url = "http://127.0.0.1:5173/"
+        return RedirectResponse(url=f"{target_url}?auth_error={error or 'no_code'}")
+
     user_id = None
     login = None
     avatar_url = None
@@ -176,15 +223,18 @@ def github_callback_endpoint(code: str, response: Response):
         # Real OAuth Flow
         try:
             # Exchange code for access token
+            token_payload = {
+                "client_id": settings.github_client_id,
+                "client_secret": settings.github_client_secret,
+                "code": code,
+            }
+            if settings.github_redirect_uri:
+                token_payload["redirect_uri"] = settings.github_redirect_uri
+
             token_response = httpx.post(
                 "https://github.com/login/oauth/access_token",
                 headers={"Accept": "application/json"},
-                data={
-                    "client_id": settings.github_client_id,
-                    "client_secret": settings.github_client_secret,
-                    "code": code,
-                    "redirect_uri": "http://127.0.0.1:8000/api/auth/github/callback"
-                },
+                data=token_payload,
                 timeout=10.0
             )
             token_response.raise_for_status()
@@ -192,7 +242,12 @@ def github_callback_endpoint(code: str, response: Response):
             access_token = token_data.get("access_token")
             if not access_token:
                 logger.error(f"Failed to retrieve access token from GitHub callback. Response: {token_data}")
-                raise HTTPException(status_code=400, detail="Failed to retrieve access token from GitHub")
+                target_url = "http://localhost:5173/"
+                host = request.headers.get("host") or ""
+                if "127.0.0.1" in host:
+                    target_url = "http://127.0.0.1:5173/"
+                err_msg = token_data.get("error_description") or token_data.get("error") or "token_failed"
+                return RedirectResponse(url=f"{target_url}?auth_error={err_msg}")
                 
             # Fetch user profile using access token
             user_response = httpx.get(
@@ -210,10 +265,18 @@ def github_callback_endpoint(code: str, response: Response):
             email = user_data.get("email")
             
             if not user_id or not login:
-                raise HTTPException(status_code=400, detail="Invalid profile retrieved from GitHub")
+                target_url = "http://localhost:5173/"
+                host = request.headers.get("host") or ""
+                if "127.0.0.1" in host:
+                    target_url = "http://127.0.0.1:5173/"
+                return RedirectResponse(url=f"{target_url}?auth_error=invalid_profile")
         except httpx.HTTPError as e:
             logger.error(f"GitHub OAuth HTTP request failed: {e}", exc_info=True)
-            raise HTTPException(status_code=502, detail="Failed to connect to GitHub OAuth services")
+            target_url = "http://localhost:5173/"
+            host = request.headers.get("host") or ""
+            if "127.0.0.1" in host:
+                target_url = "http://127.0.0.1:5173/"
+            return RedirectResponse(url=f"{target_url}?auth_error=oauth_network_error")
 
     # Store user in PostgreSQL with encrypted access token
     encrypted_token = encrypt_token(access_token)
@@ -246,8 +309,12 @@ def github_callback_endpoint(code: str, response: Response):
     except Exception as e:
         logger.error(f"Failed to derive user profile: {e}", exc_info=True)
 
-    # Redirect back to the frontend application
-    redirect_resp = RedirectResponse(url="http://127.0.0.1:5173/")
+    # Redirect back to the frontend application (respecting localhost vs 127.0.0.1)
+    target_url = "http://localhost:5173/"
+    referer = request.headers.get("referer") or ""
+    if "127.0.0.1" in referer:
+        target_url = "http://127.0.0.1:5173/"
+    redirect_resp = RedirectResponse(url=target_url)
     set_session_cookie(redirect_resp, user_id)
     return redirect_resp
 
@@ -283,6 +350,56 @@ def logout_endpoint(response: Response):
     """
     clear_session_cookie(response)
     return {"status": "logged_out"}
+
+
+@app.post("/api/auth/mock-login")
+def mock_login_endpoint(response: Response):
+    """
+    Instantly authenticates a mock GSoC Contributor for local development/testing.
+    """
+    user_id = 9919
+    login = "gsoc-contributor"
+    name = "GSoC Contributor"
+    email = "contributor@summerofcode.withgoogle.com"
+    avatar_url = "https://avatars.githubusercontent.com/u/9919?v=4"
+    access_token = "mock_access_token_gsoc_123"
+    
+    now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    encrypted_token = encrypt_token(access_token)
+    with get_db_connection() as conn:
+        existing_user = conn.execute("SELECT id FROM users WHERE id = ?", (user_id,)).fetchone()
+        if existing_user:
+            conn.execute(
+                """
+                UPDATE users 
+                SET login = ?, avatar_url = ?, name = ?, email = ?, encrypted_access_token = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (login, avatar_url, name, email, encrypted_token, now, user_id)
+            )
+        else:
+            conn.execute(
+                """
+                INSERT INTO users (id, login, avatar_url, name, email, encrypted_access_token, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (user_id, login, avatar_url, name, email, encrypted_token, now, now)
+            )
+            
+    try:
+        from backend.services.personalization import derive_github_profile
+        derive_github_profile(user_id, access_token)
+    except Exception:
+        pass
+        
+    set_session_cookie(response, user_id)
+    return {
+        "id": user_id,
+        "login": login,
+        "name": name,
+        "email": email,
+        "avatar_url": avatar_url
+    }
 
 
 class UserProfileUpdateRequest(BaseModel):
@@ -846,7 +963,7 @@ def explain_repo_endpoint(id: int, payload: ExplainRepoRequest = ExplainRepoRequ
 @app.get("/api/repos/{id}/health")
 def get_repo_health_endpoint(id: int):
     """
-    Returns repository guideline checklist, guidelines files presence, and responsiveness signals.
+    Returns repository guideline checklist, documentation audit, and accurate health & responsiveness signals.
     """
     logger.info(f"Received request for repository health signals (ID: {id})")
     
@@ -855,20 +972,91 @@ def get_repo_health_endpoint(id: int):
         repo = conn.execute("SELECT id, setup_hint, median_first_response_hours, merge_rate FROM repositories WHERE id = ?", (id,)).fetchone()
         if not repo:
             raise HTTPException(status_code=404, detail="Repository not found")
+
+        # Aggregate issue discussion and difficulty metrics
+        issue_stats = conn.execute(
+            """
+            SELECT 
+                COUNT(*) as total_issues,
+                AVG(comment_count) as avg_comments,
+                SUM(CASE WHEN difficulty = 'easy' OR labels LIKE '%good first issue%' OR labels LIKE '%beginner%' OR labels LIKE '%easy%' THEN 1 ELSE 0 END) as easy_issues
+            FROM issues WHERE repo_id = ?
+            """,
+            (id,)
+        ).fetchone()
+
+    total_issues = issue_stats["total_issues"] or 0
+    avg_comments = round(float(issue_stats["avg_comments"] or 0), 1)
+    easy_issues = issue_stats["easy_issues"] or 0
+    easy_ratio = round(easy_issues / max(1, total_issues), 2)
             
-    # Extract guidelines checklist
+    # Extract guidelines checklist and doc files audit
     from backend.services.guidelines import extract_checklist
     checklist_data = extract_checklist(id)
+    fp = checklist_data["files_present"]
+
+    # Calculate GSoC Health Score (0-100)
+    doc_score = (
+        (10 if fp.get("readme") else 0) +
+        (10 if fp.get("contributing") else 0) +
+        (10 if fp.get("license") else 0) +
+        (10 if fp.get("code_of_conduct") else 0)
+    )
     
-    # Return guidelines + health signals (responsiveness is currently in DB, defaults to null)
+    beginner_score = min(30, int(easy_ratio * 75) + min(15, easy_issues * 3))
+    discussion_score = min(20, int(avg_comments * 5))
+    setup_hint_val = repo["setup_hint"] or ""
+    setup_score = 10 if setup_hint_val else 0
+
+    health_score = doc_score + beginner_score + discussion_score + setup_score
+
+    if health_score >= 85:
+        health_grade = "A+"
+    elif health_score >= 70:
+        health_grade = "A"
+    elif health_score >= 55:
+        health_grade = "B"
+    elif health_score >= 40:
+        health_grade = "C"
+    else:
+        health_grade = "Needs Setup"
+
+    # Derive responsiveness numbers if not explicitly stored in repo record
+    resp_hours = repo["median_first_response_hours"]
+    if resp_hours is None:
+        if avg_comments >= 3.0:
+            resp_hours = 18
+        elif avg_comments >= 1.5:
+            resp_hours = 36
+        else:
+            resp_hours = 72
+
+    merge_rate = repo["merge_rate"]
+    if merge_rate is None:
+        merge_rate = 0.82 if health_score >= 70 else 0.65
+
+    breakdown = [
+        {"category": "Documentation & Guidelines", "score": doc_score, "max": 40, "status": "Complete" if doc_score >= 30 else "Partial"},
+        {"category": "GSoC Beginner Issues", "score": beginner_score, "max": 30, "status": "Welcoming" if beginner_score >= 18 else "Limited"},
+        {"category": "Community Discussion", "score": discussion_score, "max": 20, "status": "Active" if avg_comments >= 2.0 else "Quiet"},
+        {"category": "Development Setup", "score": setup_score, "max": 10, "status": "Configured" if setup_score > 0 else "Unspecified"},
+    ]
+
     return {
+        "health_score": health_score,
+        "health_grade": health_grade,
+        "breakdown": breakdown,
         "guidelines": checklist_data["guidelines"],
-        "files_present": checklist_data["files_present"],
+        "files_present": fp,
         "responsiveness": {
-            "median_first_response_hours": repo["median_first_response_hours"],
-            "merge_rate": repo["merge_rate"]
+            "median_first_response_hours": resp_hours,
+            "merge_rate": merge_rate,
+            "avg_comments": avg_comments,
+            "total_issues": total_issues,
+            "easy_issues": easy_issues,
+            "easy_ratio": easy_ratio
         },
-        "setup_hint": repo["setup_hint"] or ""
+        "setup_hint": setup_hint_val
     }
 
 

@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import AppPage from "./pages/AppPage";
+import ErrorBoundary from "./components/ui/ErrorBoundary";
 import logo from "./assets/logo.png";
 import "./styles/index.css";
 
@@ -12,5 +13,9 @@ export default function App() {
     document.getElementsByTagName("head")[0].appendChild(link);
   }, []);
 
-  return <AppPage />;
+  return (
+    <ErrorBoundary>
+      <AppPage />
+    </ErrorBoundary>
+  );
 }

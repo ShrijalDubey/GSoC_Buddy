@@ -30,11 +30,12 @@ def set_session_cookie(response: Response, user_id: int):
         httponly=True,
         samesite="lax",
         secure=False,  # Set secure=False for local HTTP development compatibility
+        path="/",
         max_age=14 * 24 * 60 * 60  # 14 days
     )
 
 def clear_session_cookie(response: Response):
-    response.delete_cookie(key="session_id", httponly=True, samesite="lax")
+    response.delete_cookie(key="session_id", httponly=True, samesite="lax", path="/")
 
 def get_session_user_id(request: Request) -> int | None:
     cookie_val = request.cookies.get("session_id")

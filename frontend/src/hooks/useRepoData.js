@@ -10,19 +10,20 @@ export function useRepoData(flash) {
   const [ingestStatus, setIngestStatus] = useState({ stage: "queued", progress: 0 });
   const [busy, setBusy] = useState("");
 
-  const ingest = useCallback(async () => {
-    if (!repoUrl.trim()) return null;
+  const ingest = useCallback(async (targetUrl = null) => {
+    const url = (targetUrl || repoUrl).trim();
+    if (!url) return null;
     setBusy("ingest");
     setIngestStatus({ stage: "queued", progress: 0 });
     try {
-      const initRes = await api("/api/repos", { method: "POST", body: JSON.stringify({ url: repoUrl.trim() }) });
+      const initRes = await api("/api/repos", { method: "POST", body: JSON.stringify({ url }) });
       
       // If async queued, poll status
       if (initRes.status === "queued") {
         let isDone = false;
         while (!isDone) {
           await new Promise((resolve) => setTimeout(resolve, 1500));
-          const status = await api(`/api/repos/ingest/status?url=${encodeURIComponent(repoUrl.trim())}`);
+          const status = await api(`/api/repos/ingest/status?url=${encodeURIComponent(url)}`);
           
           setIngestStatus({ stage: status.stage, progress: status.progress });
           
@@ -35,7 +36,7 @@ export function useRepoData(flash) {
       }
 
       // Fetch completed repo payload from cache
-      const repo = await api("/api/repos", { method: "POST", body: JSON.stringify({ url: repoUrl.trim() }) });
+      const repo = await api("/api/repos", { method: "POST", body: JSON.stringify({ url }) });
       setActiveRepo(repo);
 
       const [g, iss, h] = await Promise.all([

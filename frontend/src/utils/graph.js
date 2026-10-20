@@ -1,220 +1,416 @@
-// ── Color Palettes ─────────────────────────────────────────────────────────
+// ── GSoC Brand & Vibrant Classification Color Palettes ─────────────────────
 
 export const COLOR_MODES = [
   { id: "module",        label: "Module" },
   { id: "language",      label: "Language" },
   { id: "issue_density", label: "Issue Density" },
-  { id: "recency",       label: "Recency" },
+  { id: "recency",       label: "Recency / Churn" },
 ];
 
-const MODULE_PALETTE = [
-  "#2563eb","#7c3aed","#0891b2","#d97706","#db2777",
-  "#dc2626","#059669","#0284c7","#c026d3","#ea580c",
+export const MODULE_PALETTE = [
+  "#2563EB", "#7C3AED", "#0891B2", "#D97706", "#DB2777",
+  "#DC2626", "#059669", "#0284C7", "#C026D3", "#EA580C",
+  "#4F46E5", "#0D9488", "#16A34A", "#9333EA", "#B45309"
 ];
 
-const LANGUAGE_PALETTE = {
-  kotlin:     "#7F52FF",
-  java:       "#b07219",
+export const LANGUAGE_PALETTE = {
   python:     "#3572A5",
-  javascript: "#f1e05a",
-  typescript: "#3178c6",
-  swift:      "#F05138",
+  typescript: "#3178C6",
+  javascript: "#F1E05A",
   go:         "#00ADD8",
-  rust:       "#dea584",
-  ruby:       "#701516",
-  cpp:        "#f34b7d",
+  rust:       "#DEA584",
+  java:       "#B07219",
+  kotlin:     "#7F52FF",
+  swift:      "#F05138",
   c:          "#555555",
-  cs:         "#178600",
-  html:       "#e34c26",
-  css:        "#563d7c",
-  scss:       "#c6538c",
-  dart:       "#00B4AB",
-  shell:      "#89e051",
-  xml:        "#0060ac",
-  json:       "#5a9bde",
-  yaml:       "#cb171e",
-  gradle:     "#02303a",
-  markdown:   "#083fa1",
+  cpp:        "#F34B7D",
+  csharp:     "#178600",
+  ruby:       "#701516",
+  php:        "#4F5D95",
+  html:       "#E34C26",
+  css:        "#563D7C",
+  scss:       "#C6538C",
+  json:       "#5A9BDE",
+  yaml:       "#CB171E",
+  markdown:   "#083FA1",
+  shell:      "#89E051",
+  sql:        "#E38C00",
+  config:     "#6B7280",
+  other:      "#94A3B8"
 };
 
-function hashStr(str) {
+const EXT_TO_LANG = {
+  py: "python",
+  ts: "typescript",
+  tsx: "typescript",
+  js: "javascript",
+  jsx: "javascript",
+  go: "go",
+  rs: "rust",
+  java: "java",
+  kt: "kotlin",
+  swift: "swift",
+  rb: "ruby",
+  c: "c",
+  cpp: "cpp",
+  h: "c",
+  hpp: "cpp",
+  cs: "csharp",
+  php: "php",
+  html: "html",
+  css: "css",
+  scss: "scss",
+  sass: "scss",
+  json: "json",
+  yaml: "yaml",
+  yml: "yaml",
+  toml: "config",
+  md: "markdown",
+  sh: "shell",
+  bash: "shell",
+  sql: "sql",
+};
+
+export function hashStr(str) {
   let h = 0;
   for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
   return h;
 }
 
-export function moduleColor(module) {
-  const key = module || "root";
+/**
+ * Calculates a meaningful module group for a file path.
+ * If files are nested under generic containers (src, application, lib),
+ * includes the next subfolder so modules don't all look identical.
+ */
+export function getEffectiveModule(path) {
+  if (!path) return "root";
+  const parts = path.split("/").filter(Boolean);
+  if (parts.length <= 1) return "root";
+  const first = parts[0].toLowerCase();
+  const genericContainers = new Set(["application", "src", "app", "lib", "packages", "pkg", "internal"]);
+  if (genericContainers.has(first) && parts.length > 2) {
+    return `${parts[0]}/${parts[1]}`;
+  }
+  return parts[0];
+}
+
+export function moduleColor(moduleName) {
+  const key = moduleName || "root";
   return MODULE_PALETTE[hashStr(key) % MODULE_PALETTE.length];
 }
 
-export function languageColor(language) {
-  if (!language) return "#94a3b8";
-  const key = language.toLowerCase().replace(/[^a-z]/g, "");
-  return LANGUAGE_PALETTE[key] || MODULE_PALETTE[hashStr(key) % MODULE_PALETTE.length];
+export function getFileLanguage(node) {
+  if (node.language && node.language.toLowerCase() !== "unknown") {
+    const raw = node.language.toLowerCase().replace(/[^a-z]/g, "");
+    if (LANGUAGE_PALETTE[raw]) return raw;
+  }
+  const ext = (node.path.split(".").pop() || "").toLowerCase();
+  return EXT_TO_LANG[ext] || "other";
 }
 
-// issue_count → color: 0=cool blue → 5+=hot red
-export function issueDensityColor(count) {
-  const t = Math.min((count || 0) / 5, 1);
-  const r = Math.round(37 + t * (239 - 37));
-  const g = Math.round(99 + t * (68 - 99));
-  const b = Math.round(235 + t * (68 - 235));
-  return `rgb(${r},${g},${b})`;
+export function languageColor(langKey) {
+  return LANGUAGE_PALETTE[langKey] || "#94A3B8";
 }
 
-// last_commit ISO → color: recent=green, stale=grey
-export function recencyColor(lastCommit) {
-  if (!lastCommit) return "#94a3b8";
-  const ageMs = Date.now() - new Date(lastCommit).getTime();
-  const ageDays = ageMs / 86400000;
-  if (ageDays < 30) return "#22c55e";
-  if (ageDays < 90) return "#84cc16";
-  if (ageDays < 180) return "#eab308";
-  if (ageDays < 365) return "#f97316";
-  return "#94a3b8";
+export function getIssueDensityColor(count) {
+  if (count <= 0) return "#CBD5E1"; // Subtle clean slate (0 issues)
+  if (count === 1) return "#FEBD17"; // GSoC yellow (1 issue)
+  if (count <= 3) return "#F59E0B";  // Warm amber (2-3 issues)
+  if (count <= 6) return "#EA580C";  // Orange hotspot (4-6 issues)
+  return "#DC2626";                  // Crimson critical (7+ issues)
+}
+
+export function getRecencyColor(node) {
+  if (node.last_commit) {
+    const ageMs = Date.now() - new Date(node.last_commit).getTime();
+    const ageDays = ageMs / 86400000;
+    if (ageDays < 30) return "#10B981";  // Active (<1mo)
+    if (ageDays < 90) return "#3B82F6";  // Recent (<3mo)
+    if (ageDays < 180) return "#F59E0B"; // Moderate (<6mo)
+    return "#94A3B8";                   // Stable (>6mo)
+  }
+  const churn = node.commit_churn || 0;
+  if (churn > 12) return "#10B981";
+  if (churn > 4)  return "#3B82F6";
+  if (churn > 0)  return "#F59E0B";
+  return "#94A3B8";
 }
 
 export function getNodeColor(node, colorMode) {
   switch (colorMode) {
-    case "language":      return languageColor(node.language);
-    case "issue_density": return issueDensityColor(node.open_issue_count);
-    case "recency":       return recencyColor(node.last_commit);
-    default:              return moduleColor(node.module);
+    case "language": {
+      const lang = getFileLanguage(node);
+      return languageColor(lang);
+    }
+    case "issue_density": {
+      const issuesCount = node.mappedIssueCount ?? node.open_issue_count ?? 0;
+      return getIssueDensityColor(issuesCount);
+    }
+    case "recency": {
+      return getRecencyColor(node);
+    }
+    default: {
+      const mod = getEffectiveModule(node.path);
+      return moduleColor(mod);
+    }
   }
 }
 
-// ── Graph Payload ──────────────────────────────────────────────────────────
+/**
+ * Generates dynamic legend items for the active classification mode.
+ */
+export function getLegendItems(nodes = [], colorMode = "module") {
+  if (!nodes || nodes.length === 0) return [];
 
-export function buildGraphPayload(graph, highlight, colorMode = "module") {
+  if (colorMode === "language") {
+    const counts = {};
+    nodes.forEach((n) => {
+      const lang = getFileLanguage(n);
+      counts[lang] = (counts[lang] || 0) + 1;
+    });
+    return Object.entries(counts)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6)
+      .map(([lang, count]) => ({
+        label: `${lang} (${count})`,
+        color: languageColor(lang),
+      }));
+  }
+
+  if (colorMode === "module") {
+    const counts = {};
+    nodes.forEach((n) => {
+      const mod = getEffectiveModule(n.path);
+      counts[mod] = (counts[mod] || 0) + 1;
+    });
+    return Object.entries(counts)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6)
+      .map(([mod, count]) => ({
+        label: `${mod} (${count})`,
+        color: moduleColor(mod),
+      }));
+  }
+
+  if (colorMode === "issue_density") {
+    return [
+      { label: "0 issues", color: "#CBD5E1" },
+      { label: "1 issue", color: "#FEBD17" },
+      { label: "2-3 issues", color: "#F59E0B" },
+      { label: "4-6 issues", color: "#EA580C" },
+      { label: "7+ critical", color: "#DC2626" },
+    ];
+  }
+
+  if (colorMode === "recency") {
+    return [
+      { label: "Active (<30d)", color: "#10B981" },
+      { label: "Recent (<90d)", color: "#3B82F6" },
+      { label: "Moderate (<180d)", color: "#F59E0B" },
+      { label: "Stable / Heritage", color: "#94A3B8" },
+    ];
+  }
+
+  return [];
+}
+
+// ── Graph Adjacency & Ego Graph ─────────────────────────────────────────────
+
+export function buildAdjacency(graph) {
+  const adj = new Map();
+  if (!graph?.nodes) return adj;
+  graph.nodes.forEach((n) => adj.set(n.path, new Set()));
+  if (!graph?.edges) return adj;
+  graph.edges.forEach((e) => {
+    if (adj.has(e.source)) adj.get(e.source).add(e.target);
+    if (adj.has(e.target)) adj.get(e.target).add(e.source);
+  });
+  return adj;
+}
+
+export function computeHighlightSets(selectedIssue, adjacency) {
+  const mapped = new Set();
+  const neighbors = new Set();
+  if (!selectedIssue?.mappings) return { mapped, neighbors };
+
+  selectedIssue.mappings.forEach((m) => {
+    if (m.confidence >= 0.45) {
+      mapped.add(m.file_path);
+    }
+  });
+
+  mapped.forEach((p) => {
+    const directNeighbors = adjacency.get(p);
+    if (directNeighbors) {
+      directNeighbors.forEach((np) => {
+        if (!mapped.has(np)) neighbors.add(np);
+      });
+    }
+  });
+
+  return { mapped, neighbors };
+}
+
+export function computeEgoGraph(nodePath, adjacency) {
+  const ego = new Set();
+  if (!nodePath || !adjacency) return ego;
+  ego.add(nodePath);
+  const nbrs = adjacency.get(nodePath);
+  if (nbrs) nbrs.forEach((n) => ego.add(n));
+  return ego;
+}
+
+export function computeBlastImpactScore(selectedIssue, graph) {
+  if (!selectedIssue?.mappings || !graph?.nodes) return 0;
+  const mappedPaths = new Set(selectedIssue.mappings.map((m) => m.file_path));
+  let totalScore = 0;
+  graph.nodes.forEach((n) => {
+    if (mappedPaths.has(n.path)) {
+      const cent = n.centrality || 0;
+      const fanIn = n.fan_in || 0;
+      totalScore += Math.round(cent * 60 + Math.min(fanIn * 3, 40));
+    }
+  });
+  return Math.min(100, Math.max(10, Math.round(totalScore / Math.max(1, mappedPaths.size))));
+}
+
+export function describeBlastRadius(score) {
+  if (score < 30) return { label: "Low Blast Radius", color: "#10B981" };
+  if (score < 65) return { label: "Moderate Blast Radius", color: "#F59E0B" };
+  return { label: "High Blast Radius", color: "#DC2626" };
+}
+
+// ── Graph Payload Builder ───────────────────────────────────────────────────
+
+export function buildGraphPayload(graph, highlight, colorMode = "module", issues = [], clickedNodePath = null) {
   const { mapped = new Set(), neighbors = new Set() } = highlight || {};
-  const hasSelection = mapped.size > 0;
+  const hasIssueSelection = mapped.size > 0;
+  const hasClickedSelection = !!clickedNodePath;
+
+  // Pre-calculate mapped issues count per file from loaded issues
+  const issueCountMap = new Map();
+  if (issues && issues.length > 0) {
+    issues.forEach((iss) => {
+      if (iss.mappings) {
+        iss.mappings.forEach((m) => {
+          if (m.confidence >= 0.45) {
+            issueCountMap.set(m.file_path, (issueCountMap.get(m.file_path) || 0) + 1);
+          }
+        });
+      }
+    });
+  }
+
+  // Pre-determine clicked node's module group
+  let clickedModule = null;
+  if (clickedNodePath) {
+    clickedModule = getEffectiveModule(clickedNodePath);
+  }
 
   return {
     nodes: graph.nodes.map((node) => {
       const isMapped   = mapped.has(node.path);
       const isNeighbor = neighbors.has(node.path);
-      const isDimmed   = hasSelection && !isMapped && !isNeighbor;
+      const isClicked  = node.path === clickedNodePath;
+      const isSameGroup = clickedModule && getEffectiveModule(node.path) === clickedModule;
+
+      const dynamicIssueCount = issueCountMap.get(node.path) || node.open_issue_count || 0;
+      const enrichedNode = { ...node, mappedIssueCount: dynamicIssueCount };
 
       const centrality = node.centrality || 0;
-      const hotspot    = node.open_issue_count || 0;
       const fanIn      = node.fan_in || 0;
       const fanOut     = node.fan_out || 0;
       const churn      = node.commit_churn || 0;
 
-      // Node size: centrality + fan-in + fan-out + churn
-      const val = 2.2
-        + centrality * 14
-        + Math.min(fanIn + fanOut, 20) * 0.3
+      // Base node radius
+      const val = 2.4
+        + centrality * 16
+        + Math.min(fanIn + fanOut, 20) * 0.35
         + Math.min(churn, 10) * 0.25
-        + Math.min(hotspot, 4) * 0.7;
+        + Math.min(dynamicIssueCount, 5) * 0.8;
 
-      const baseColor = isMapped
-        ? "#f59e0b"
-        : isNeighbor
-          ? "#3b82f6"
-          : getNodeColor(node, colorMode);
+      let baseColor = getNodeColor(enrichedNode, colorMode);
+      if (isMapped) {
+        baseColor = "#FEBD17"; // GSoC yellow for mapped files
+      } else if (isNeighbor) {
+        baseColor = "#2563EB"; // Clean blue for neighbors
+      }
+
+      // Determine opacity
+      let opacity = 0.90;
+      let isDimmed = false;
+
+      if (hasClickedSelection) {
+        if (isClicked) {
+          opacity = 1.0;
+        } else if (isSameGroup) {
+          opacity = 0.85;
+        } else {
+          opacity = 0.16;
+          isDimmed = true;
+        }
+      } else if (hasIssueSelection) {
+        if (isMapped) {
+          opacity = 1.0;
+        } else if (isNeighbor) {
+          opacity = 0.88;
+        } else {
+          opacity = 0.12;
+          isDimmed = true;
+        }
+      }
 
       return {
-        ...node,
+        ...enrichedNode,
         id: node.path,
         val,
         color: baseColor,
-        opacity: isDimmed ? 0.08 : isMapped ? 1.0 : isNeighbor ? 0.92 : 0.82,
+        opacity,
         isMapped,
         isNeighbor,
+        isClicked,
+        isSameGroup,
         isDimmed,
-        isHotspot: hotspot > 1,
+        isHotspot: dynamicIssueCount > 1,
+        effectiveModule: getEffectiveModule(node.path),
+        detectedLanguage: getFileLanguage(enrichedNode),
       };
     }),
 
     links: graph.edges.map((edge) => {
       const sMapped = mapped.has(edge.source);
       const tMapped = mapped.has(edge.target);
-      let opacity = 0.32;
-      if (hasSelection) {
-        if (sMapped && tMapped)    opacity = 0.88;
-        else if (sMapped || tMapped) opacity = 0.14;
-        else                         opacity = 0.018;
+      const sClicked = edge.source === clickedNodePath;
+      const tClicked = edge.target === clickedNodePath;
+
+      let opacity = 0.38;
+      let isHighlighted = false;
+
+      if (hasClickedSelection) {
+        if (sClicked || tClicked) {
+          opacity = 0.92;
+          isHighlighted = true;
+        } else {
+          opacity = 0.04;
+        }
+      } else if (hasIssueSelection) {
+        if (sMapped && tMapped) {
+          opacity = 0.92;
+          isHighlighted = true;
+        } else if (sMapped || tMapped) {
+          opacity = 0.22;
+        } else {
+          opacity = 0.03;
+        }
       }
-      return { source: edge.source, target: edge.target, type: edge.type, opacity };
+
+      return {
+        source: edge.source,
+        target: edge.target,
+        type: edge.type,
+        opacity,
+        isHighlighted,
+      };
     }),
   };
-}
-
-// ── Adjacency & Highlight ─────────────────────────────────────────────────
-
-export function buildAdjacency(graph) {
-  const adj = new Map();
-  for (const edge of graph.edges) {
-    if (!adj.has(edge.source)) adj.set(edge.source, { out: new Set(), in: new Set() });
-    if (!adj.has(edge.target)) adj.set(edge.target, { out: new Set(), in: new Set() });
-    adj.get(edge.source).out.add(edge.target);
-    adj.get(edge.target).in.add(edge.source);
-  }
-  return adj;
-}
-
-export function computeHighlightSets(selectedIssue, adjacency) {
-  const mapped = new Set((selectedIssue?.mappings || []).map((m) => m.file_path));
-  if (!mapped.size) return { mapped, neighbors: new Set() };
-
-  const neighbors = new Set();
-  for (const path of mapped) {
-    const entry = adjacency.get(path);
-    if (!entry) continue;
-    for (const linked of [...entry.out, ...entry.in]) {
-      if (!mapped.has(linked)) neighbors.add(linked);
-    }
-  }
-  return { mapped, neighbors };
-}
-
-export function computeEgoGraph(nodePath, adjacency) {
-  const entry = adjacency.get(nodePath);
-  if (!entry) return new Set();
-  return new Set([...entry.out, ...entry.in]);
-}
-
-// ── Blast Radius ──────────────────────────────────────────────────────────
-
-export function describeBlastRadius(selectedIssue, graph) {
-  const { mapped, neighbors } = computeHighlightSets(selectedIssue, buildAdjacency(graph));
-  if (!mapped.size) return null;
-
-  const modules = new Set();
-  for (const node of graph.nodes) {
-    if (mapped.has(node.path) || neighbors.has(node.path)) modules.add(node.module || "root");
-  }
-
-  const moduleList = [...modules].slice(0, 3).join(", ") || "unknown";
-  return `Touches ${moduleList} - ${mapped.size} mapped file(s) - ${neighbors.size} neighbor(s)`;
-}
-
-export function computeBlastImpactScore(selectedIssue, graph) {
-  const { mapped, neighbors } = computeHighlightSets(selectedIssue, buildAdjacency(graph));
-  if (!mapped.size) return 0;
-
-  const totalNodes = graph.nodes.length || 1;
-  const crossModules = new Set();
-  for (const node of graph.nodes) {
-    if (mapped.has(node.path) || neighbors.has(node.path)) crossModules.add(node.module || "root");
-  }
-
-  const spread = (mapped.size + neighbors.size * 0.4) / totalNodes;
-  const modulePenalty = Math.min((crossModules.size - 1) * 0.12, 0.5);
-  return Math.round(Math.min(spread + modulePenalty, 1) * 100);
-}
-
-// ── Folder Clusters ───────────────────────────────────────────────────────
-
-export function detectFolderClusters(nodes) {
-  const clusters = new Map();
-  for (const node of nodes) {
-    const parts = node.path.split("/");
-    const folder = parts.length > 1 ? parts[0] : "__root__";
-    if (!clusters.has(folder)) clusters.set(folder, []);
-    clusters.get(folder).push(node.path);
-  }
-  return clusters; // Map<folderName, path[]>
 }

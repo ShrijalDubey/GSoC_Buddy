@@ -24,22 +24,32 @@ def extract_checklist(repo_id: int) -> Dict[str, Any]:
         ).fetchall()
         
     files_present = {
+        "readme": False,
         "contributing": False,
+        "license": False,
         "code_of_conduct": False,
-        "pr_template": False
+        "pr_template": False,
+        "issue_template": False
     }
     
     contributing_content = None
     
     for row in rows:
         path_lower = row["path"].lower()
-        if "contributing.md" in path_lower or "contributing.txt" in path_lower:
+        if "readme" in path_lower:
+            files_present["readme"] = True
+        if "contributing.md" in path_lower or "contributing.txt" in path_lower or "contributing" in path_lower:
             files_present["contributing"] = True
-            contributing_content = row["content"]
-        elif "code_of_conduct.md" in path_lower or "code_of_conduct.txt" in path_lower:
+            if row["content"]:
+                contributing_content = row["content"]
+        elif "license" in path_lower or "licence" in path_lower:
+            files_present["license"] = True
+        elif "code_of_conduct" in path_lower:
             files_present["code_of_conduct"] = True
-        elif "pull_request_template.md" in path_lower or "pr_template.md" in path_lower:
+        elif "pull_request_template" in path_lower or "pr_template" in path_lower:
             files_present["pr_template"] = True
+        elif "issue_template" in path_lower:
+            files_present["issue_template"] = True
             
     guidelines_checklist = []
     

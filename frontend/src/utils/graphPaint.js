@@ -2,68 +2,88 @@ import { compactLabel } from "./graphForces";
 
 /**
  * Returns a nodeCanvasObject painter.
- * hoveredNodeRef   - ref (not state) so hovering never forces React re-render
+ * hoveredNodeRef    - ref to currently hovered node
+ * clickedNodeRef    - ref to currently clicked/selected node
  * hasIssueSelection - bool for selection dimming logic
- * egoSetRef        - ref to Set<path> of ego-graph neighbors for hovered node
- * blastScoreRef    - ref to number 0-100 blast score for selected issue
+ * egoSetRef         - ref to Set<path> of ego-graph neighbors
+ * blastScoreRef     - ref to number 0-100 blast score
  */
-export function makeNodePainter(hoveredNodeRef, hasIssueSelection, egoSetRef, blastScoreRef) {
+export function makeNodePainter(hoveredNodeRef, clickedNodeRef, hasIssueSelection, egoSetRef, blastScoreRef) {
   return function paintNode(node, ctx, globalScale) {
     const originalAlpha = ctx.globalAlpha;
     ctx.globalAlpha = node.opacity !== undefined ? node.opacity : 1.0;
 
-    const isHovered = hoveredNodeRef.current?.path === node.path;
-    const isEgoNeighbor = egoSetRef?.current?.has(node.path) && !isHovered;
+    const isHovered = hoveredNodeRef?.current?.path === node.path;
+    const isClicked = clickedNodeRef?.current?.path === node.path || node.isClicked;
+    const isEgoNeighbor = egoSetRef?.current?.has(node.path) && !isHovered && !isClicked;
 
-    // r: base radius drives hover area
-    const r = Math.max(6, node.val * 1.3);
+    // Minimum radius in screen space (3.6px) so dots NEVER disappear when completely zoomed out
+    const minScreenRadius = 3.6;
+    const baseR = Math.max(5, node.val * 1.2);
+    const r = Math.max(baseR, minScreenRadius / Math.max(0.01, globalScale));
 
-    // LOD: very zoomed out → draw only a tiny coloured dot, skip all labels/rings
-    if (globalScale < 0.35 && !isHovered && !node.isMapped) {
+    // ── LOD (Level of Detail): Zoomed out mode ──────────────────────────────
+    // When completely zoomed out, draw clean crisp dot with subtle border and return early
+    if (globalScale < 0.38 && !isHovered && !isClicked && !node.isMapped) {
       ctx.beginPath();
-      ctx.arc(node.x, node.y, Math.max(2, r * 0.3), 0, Math.PI * 2);
+      ctx.arc(node.x, node.y, r, 0, Math.PI * 2);
       ctx.fillStyle = node.color;
       ctx.fill();
+      ctx.strokeStyle = "rgba(0, 0, 0, 0.25)";
+      ctx.lineWidth = 0.8 / globalScale;
+      ctx.stroke();
       ctx.globalAlpha = originalAlpha;
       return;
     }
 
-    // Rings: outermost first
-    if (isEgoNeighbor) {
-      ring(ctx, node, r + 7 / globalScale, "rgba(251,191,36,0.10)", "#fbbf24", 1.6 / globalScale);
-    }
-    if (node.isMapped) {
-      ring(ctx, node, r + 6 / globalScale, "rgba(245,158,11,0.14)", "#f59e0b", 1.8 / globalScale);
-    } else if (node.isHotspot) {
-      ring(ctx, node, r + 5 / globalScale, "rgba(239,68,68,0.10)", "#ef4444", 1.5 / globalScale);
-    }
-    if (isHovered) {
-      ring(ctx, node, r + 8 / globalScale, "rgba(34,197,94,0.08)", "#22c55e", 2.2 / globalScale);
+    // ── Rings & Halos (Selected, Hovered, Neighbors, Mapped) ─────────────────
+    if (isClicked) {
+      // Primary Selected Node Halo in GSoC Yellow
+      ring(ctx, node, r + 9 / globalScale, "rgba(254, 189, 23, 0.28)", "#FEBD17", 3.0 / globalScale);
+      ring(ctx, node, r + 4 / globalScale, null, "#FFFFFF", 1.8 / globalScale);
+    } else if (node.isSameGroup && clickedNodeRef?.current) {
+      // Group highlighting: subtle amber boundary ring for nodes in same module
+      ring(ctx, node, r + 5 / globalScale, "rgba(254, 189, 23, 0.12)", "#F59E0B", 1.5 / globalScale);
     }
 
-    // Main circle
+    if (isHovered && !isClicked) {
+      ring(ctx, node, r + 8 / globalScale, "rgba(31, 31, 31, 0.10)", "#1F1F1F", 2.2 / globalScale);
+    }
+
+    if (isEgoNeighbor) {
+      ring(ctx, node, r + 6 / globalScale, "rgba(37, 99, 235, 0.15)", "#2563EB", 1.6 / globalScale);
+    }
+
+    if (node.isMapped && !isClicked) {
+      ring(ctx, node, r + 6 / globalScale, "rgba(254, 189, 23, 0.22)", "#FEBD17", 2.0 / globalScale);
+    } else if (node.isHotspot && !isClicked) {
+      ring(ctx, node, r + 5 / globalScale, "rgba(220, 38, 38, 0.14)", "#DC2626", 1.5 / globalScale);
+    }
+
+    // ── Main Node Circle ────────────────────────────────────────────────────
     ctx.beginPath();
     ctx.arc(node.x, node.y, r, 0, Math.PI * 2);
     ctx.fillStyle = node.color;
     ctx.fill();
-    ctx.strokeStyle = "rgba(255,255,255,0.85)";
-    ctx.lineWidth = 1.2 / globalScale;
+    ctx.strokeStyle = isClicked ? "#1F1F1F" : "#FFFFFF";
+    ctx.lineWidth = Math.max(1.0, 1.4 / globalScale);
     ctx.stroke();
 
-    // Blast score badge on mapped nodes (when zoomed in)
+    // ── Blast Badge (for mapped nodes when zoomed in) ────────────────────────
     if (node.isMapped && globalScale > 0.8 && blastScoreRef?.current > 0) {
       drawBlastBadge(ctx, node, r, blastScoreRef.current, globalScale);
     }
 
-    // Labels: always on hover or zoomed in; full path on hover
-    const isZoomedIn = globalScale > 1.6;
-    const label = isHovered ? node.path : compactLabel(node.path);
-    const fs = isHovered
-      ? Math.max(11, 14 / globalScale)
-      : Math.max(6, 10 / globalScale);
+    // ── Labels: Zooming IN shows names, zooming OUT removes them ────────────
+    // Only display node labels if zoomed in (scale >= 1.2) OR if explicitly hovered/clicked
+    const isZoomedIn = globalScale >= 1.2;
+    if (isZoomedIn || isHovered || isClicked || node.isMapped) {
+      const label = isHovered || isClicked ? node.path : compactLabel(node.path);
+      const fs = isHovered || isClicked
+        ? Math.max(11, 14 / globalScale)
+        : Math.max(7, 10 / globalScale);
 
-    if (isZoomedIn || isHovered || isEgoNeighbor) {
-      drawNodeLabel(ctx, node, label, r, fs, isHovered, globalScale);
+      drawNodeLabel(ctx, node, label, r, fs, isHovered || isClicked, globalScale);
     }
 
     ctx.globalAlpha = originalAlpha;
@@ -72,55 +92,72 @@ export function makeNodePainter(hoveredNodeRef, hasIssueSelection, egoSetRef, bl
 
 function ring(ctx, node, radius, fill, stroke, lineWidth) {
   ctx.beginPath();
-  ctx.arc(node.x, node.y, radius, 0, Math.PI * 2);
+  ctx.arc(node.x, node.y, Math.max(1, radius), 0, Math.PI * 2);
   if (fill) { ctx.fillStyle = fill; ctx.fill(); }
-  ctx.strokeStyle = stroke;
-  ctx.lineWidth = lineWidth;
-  ctx.stroke();
+  if (stroke) {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = Math.max(0.5, lineWidth);
+    ctx.stroke();
+  }
 }
 
 function drawBlastBadge(ctx, node, r, score, globalScale) {
-  const bx = node.x + r * 0.7;
-  const by = node.y - r * 0.7;
+  const bx = node.x + r * 0.72;
+  const by = node.y - r * 0.72;
   const br = Math.max(7, 9 / globalScale);
-  const hue = Math.round((1 - score / 100) * 120); // green→red
+  const hue = Math.round((1 - score / 100) * 120);
   ctx.beginPath();
   ctx.arc(bx, by, br, 0, Math.PI * 2);
-  ctx.fillStyle = `hsl(${hue},90%,45%)`;
+  ctx.fillStyle = `hsl(${hue}, 90%, 42%)`;
   ctx.fill();
-  ctx.fillStyle = "#fff";
+  ctx.strokeStyle = "#FFFFFF";
+  ctx.lineWidth = 1.2 / globalScale;
+  ctx.stroke();
+  ctx.fillStyle = "#FFFFFF";
   ctx.font = `700 ${Math.max(6, 8 / globalScale)}px sans-serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(String(score), bx, by);
 }
 
-function drawNodeLabel(ctx, node, label, r, fs, isHovered, globalScale) {
-  ctx.font = `${isHovered ? "600 " : ""}${fs}px 'JetBrains Mono', monospace`;
+function drawNodeLabel(ctx, node, label, r, fs, isProminent, globalScale) {
+  ctx.font = `${isProminent ? "700 " : "500 "}${fs}px 'JetBrains Mono', monospace`;
   ctx.textAlign = "center";
   ctx.textBaseline = "top";
   const tw = ctx.measureText(label).width;
   const lx = node.x;
   const ly = node.y + r + 4 / globalScale;
-  const pad = isHovered ? 6 : 3;
+  const padH = isProminent ? 6 : 3;
+  const padV = isProminent ? 3 : 2;
 
-  ctx.fillStyle = isHovered ? "rgba(15,23,42,0.96)" : "rgba(255,255,255,0.92)";
+  // Background badge pill
+  ctx.fillStyle = isProminent ? "#1F1F1F" : "rgba(255, 255, 255, 0.94)";
   ctx.beginPath();
-  ctx.roundRect(lx - tw / 2 - pad, ly - 1, tw + pad * 2, fs + 5, isHovered ? 5 : 3);
+  if (ctx.roundRect) {
+    ctx.roundRect(lx - tw / 2 - padH, ly - padV, tw + padH * 2, fs + padV * 2 + 2, isProminent ? 5 : 3);
+  } else {
+    ctx.rect(lx - tw / 2 - padH, ly - padV, tw + padH * 2, fs + padV * 2 + 2);
+  }
   ctx.fill();
 
-  ctx.fillStyle = isHovered
-    ? "#ffffff"
+  // Border on pill
+  ctx.strokeStyle = isProminent ? "#FEBD17" : "rgba(209, 213, 219, 0.8)";
+  ctx.lineWidth = 1 / globalScale;
+  ctx.stroke();
+
+  // Label text color
+  ctx.fillStyle = isProminent
+    ? "#FFFFFF"
     : node.isMapped
-      ? "#b45309"
+      ? "#B45309"
       : node.isNeighbor
-        ? "#1d4ed8"
-        : "#374151";
-  ctx.fillText(label, lx, ly + 1);
+        ? "#1D4ED8"
+        : "#1F1F1F";
+  ctx.fillText(label, lx, ly);
 }
 
 export function nodePointerArea(node, color, ctx) {
-  const r = Math.max(8, node.val * 0.9) + 10;
+  const r = Math.max(10, node.val * 1.1) + 12;
   ctx.beginPath();
   ctx.arc(node.x, node.y, r, 0, Math.PI * 2);
   ctx.fillStyle = color;

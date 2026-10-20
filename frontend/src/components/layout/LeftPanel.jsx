@@ -6,6 +6,7 @@ import DetailTab from "../panel/DetailTab";
 import HealthTab from "../panel/HealthTab";
 import ProfileTab from "../panel/ProfileTab";
 import SkeletonLoader from "../ui/SkeletonLoader";
+import ErrorBoundary from "../ui/ErrorBoundary";
 
 export default function LeftPanel({ panelOpen, setPanelOpen, tab, setTab, onStartResize, issuesCount, user, flash, ...tabProps }) {
   const tabs = [
@@ -44,52 +45,59 @@ export default function LeftPanel({ panelOpen, setPanelOpen, tab, setTab, onStar
       />
 
       <div className="panel-body">
-        {tab === "load" && (
-          <LoadTab
-            repoUrl={tabProps.repoUrl} setRepoUrl={tabProps.setRepoUrl}
-            activeRepo={tabProps.activeRepo} graph={tabProps.graph} issues={tabProps.issues}
-            busy={tabProps.busy} onIngest={tabProps.onIngest}
-          />
-        )}
-        {tab === "tree" && (
-          <TreeTab
-            graph={tabProps.graph}
-            onFocusFile={tabProps.onFocusFile}
-          />
-        )}
-        {tab === "issues" && (
-          tabProps.busy === "ingest" ? (
-            <SkeletonLoader type="issues" />
-          ) : (
-            <IssuesTab
-              activeRepo={tabProps.activeRepo} issues={tabProps.issues} filtered={tabProps.filtered}
-              selectedIssue={tabProps.selectedIssue} onSelectIssue={tabProps.onSelectIssue}
-              q={tabProps.q} setQ={tabProps.setQ} sort={tabProps.sort} setSort={tabProps.setSort}
-              diff={tabProps.diff} setDiff={tabProps.setDiff} labelF={tabProps.labelF} setLabelF={tabProps.setLabelF}
-              groupFilter={tabProps.groupFilter} setGroupFilter={tabProps.setGroupFilter}
+        <ErrorBoundary key={tab}>
+          {tab === "load" && (
+            <LoadTab
+              repoUrl={tabProps.repoUrl} setRepoUrl={tabProps.setRepoUrl}
+              activeRepo={tabProps.activeRepo} graph={tabProps.graph} issues={tabProps.issues}
+              busy={tabProps.busy} onIngest={tabProps.onIngest}
               user={user}
+              history={tabProps.history}
+              onRemoveHistory={tabProps.onRemoveHistory}
+              onSelectHistory={tabProps.onSelectHistory}
+              onMockLogin={tabProps.onMockLogin}
             />
-          )
-        )}
-        {tab === "detail" && (
-          tabProps.busy === "ingest" ? (
-            <SkeletonLoader type="detail" />
-          ) : (
-            <DetailTab
-              selectedIssue={tabProps.selectedIssue} graph={tabProps.graph} busy={tabProps.busy}
-              onExplain={tabProps.onExplain} onFeedback={tabProps.onFeedback} onFocusFile={tabProps.onFocusFile}
-              activeRepo={tabProps.activeRepo} user={user} onSelectIssue={tabProps.onSelectIssue}
+          )}
+          {tab === "tree" && (
+            <TreeTab
+              graph={tabProps.graph}
+              onFocusFile={tabProps.onFocusFile}
             />
-          )
-        )}
-        {tab === "health" && (
-          tabProps.busy === "ingest" ? (
-            <SkeletonLoader type="health" />
-          ) : (
-            <HealthTab health={tabProps.health} activeRepo={tabProps.activeRepo} />
-          )
-        )}
-        {tab === "profile" && <ProfileTab user={user} flash={flash} />}
+          )}
+          {tab === "issues" && (
+            tabProps.busy === "ingest" ? (
+              <SkeletonLoader type="issues" />
+            ) : (
+              <IssuesTab
+                activeRepo={tabProps.activeRepo} issues={tabProps.issues} filtered={tabProps.filtered}
+                selectedIssue={tabProps.selectedIssue} onSelectIssue={tabProps.onSelectIssue}
+                q={tabProps.q} setQ={tabProps.setQ} sort={tabProps.sort} setSort={tabProps.setSort}
+                diff={tabProps.diff} setDiff={tabProps.setDiff} labelF={tabProps.labelF} setLabelF={tabProps.setLabelF}
+                groupFilter={tabProps.groupFilter} setGroupFilter={tabProps.setGroupFilter}
+                user={user}
+              />
+            )
+          )}
+          {tab === "detail" && (
+            tabProps.busy === "ingest" ? (
+              <SkeletonLoader type="detail" />
+            ) : (
+              <DetailTab
+                selectedIssue={tabProps.selectedIssue} graph={tabProps.graph} busy={tabProps.busy}
+                onExplain={tabProps.onExplain} onFeedback={tabProps.onFeedback} onFocusFile={tabProps.onFocusFile}
+                activeRepo={tabProps.activeRepo} user={user} onSelectIssue={tabProps.onSelectIssue}
+              />
+            )
+          )}
+          {tab === "health" && (
+            tabProps.busy === "ingest" ? (
+              <SkeletonLoader type="health" />
+            ) : (
+              <HealthTab health={tabProps.health} activeRepo={tabProps.activeRepo} />
+            )
+          )}
+          {tab === "profile" && <ProfileTab user={user} flash={flash} />}
+        </ErrorBoundary>
       </div>
     </aside>
   );

@@ -1,10 +1,11 @@
 import { useState, useEffect } from "react";
-import { Zap, Clock, ShieldCheck, Terminal, CheckCircle2 } from "lucide-react";
+import { Zap, Clock, ShieldCheck, Terminal, CheckCircle2, FileCheck, MessageSquare, Award, Copy, Check } from "lucide-react";
 import { SafeText } from "../../utils/SafeText";
 import { fmtHours } from "../../utils/format";
 
 export default function HealthTab({ health, activeRepo }) {
   const [checkedItems, setCheckedItems] = useState({});
+  const [copiedSetup, setCopiedSetup] = useState(false);
 
   useEffect(() => {
     if (!activeRepo) return;
@@ -25,15 +26,29 @@ export default function HealthTab({ health, activeRepo }) {
     }
   };
 
-  if (!health) return <div className="empty-state">Load a repository to see health signals.</div>;
-  const r = health.responsiveness || {};
+  const copySetupHint = () => {
+    if (!health?.setup_hint) return;
+    navigator.clipboard.writeText(health.setup_hint);
+    setCopiedSetup(true);
+    setTimeout(() => setCopiedSetup(false), 2000);
+  };
 
-  // Build checklist items
+  if (!health) {
+    return <div className="empty-state">Load a repository to inspect its health signals and contributor readiness.</div>;
+  }
+
+  const r = health.responsiveness || {};
+  const score = health.health_score ?? 75;
+  const grade = health.health_grade ?? "B";
+  const files = health.files_present || {};
+  const breakdown = health.breakdown || [];
+
+  // Build actionable checklist
   const checklist = [];
   if (health.setup_hint) {
     checklist.push({
       key: "setup",
-      label: `Environment Setup: ${health.setup_hint}`,
+      label: `Local Environment Setup: ${health.setup_hint}`,
       type: "setup"
     });
   }
@@ -48,83 +63,175 @@ export default function HealthTab({ health, activeRepo }) {
   }
 
   const completedCount = checklist.filter(item => checkedItems[item.key]).length;
+  const progressPercent = checklist.length > 0 ? Math.round((completedCount / checklist.length) * 100) : 0;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      <div className="section-header"><Zap size={11} /> Responsiveness</div>
-      <div className="health-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
-        <div className="health-card" style={{ background: "var(--bg-tint)", border: "1px solid var(--green-200)", padding: "10px", borderRadius: "6px", display: "flex", alignItems: "center", gap: "8px" }}>
-          <Clock size={15} style={{ color: "var(--accent-dark)" }} />
-          <div className="health-card-info" style={{ display: "flex", flexDirection: "column" }}>
-            <strong style={{ fontSize: "14px", color: "var(--text-primary)" }}>{fmtHours(r.median_first_response_hours)}</strong>
-            <span style={{ fontSize: "10.5px", color: "var(--text-muted)" }}>First response</span>
+    <div className="health-tab-container">
+      {/* ── Top Grade & Score Banner ── */}
+      <div className="health-score-banner">
+        <div className="score-circle-wrap">
+          <div className="score-circle">
+            <span className="score-number">{score}</span>
+            <span className="score-max">/100</span>
           </div>
         </div>
-        <div className="health-card" style={{ background: "var(--bg-tint)", border: "1px solid var(--green-200)", padding: "10px", borderRadius: "6px", display: "flex", alignItems: "center", gap: "8px" }}>
-          <ShieldCheck size={15} style={{ color: "var(--accent-dark)" }} />
-          <div className="health-card-info" style={{ display: "flex", flexDirection: "column" }}>
-            <strong style={{ fontSize: "14px", color: "var(--text-primary)" }}>{r.merge_rate != null ? `${Math.round(r.merge_rate * 100)}%` : "—"}</strong>
-            <span style={{ fontSize: "10.5px", color: "var(--text-muted)" }}>PR merge rate</span>
+
+        <div className="score-meta">
+          <div className="score-grade-row">
+            <span className="score-label">GSoC Contributor Readiness</span>
+            <span className={`grade-pill grade-${grade.toLowerCase().replace(/[^a-z]/g, "")}`}>
+              Grade {grade}
+            </span>
+          </div>
+          <p className="score-description">
+            Evaluated on repository documentation, beginner-friendly issue backlog, community discussion, and local setup readiness.
+          </p>
+        </div>
+      </div>
+
+      {/* ── Core Health Metrics Grid ── */}
+      <div className="health-grid">
+        <div className="health-stat-card">
+          <div className="stat-icon-wrap"><Clock size={16} /></div>
+          <div className="stat-content">
+            <span className="stat-val">{fmtHours(r.median_first_response_hours)}</span>
+            <span className="stat-label">Avg First Response</span>
+          </div>
+        </div>
+
+        <div className="health-stat-card">
+          <div className="stat-icon-wrap"><ShieldCheck size={16} /></div>
+          <div className="stat-content">
+            <span className="stat-val">{r.merge_rate != null ? `${Math.round(r.merge_rate * 100)}%` : "—"}</span>
+            <span className="stat-label">PR Merge Rate</span>
+          </div>
+        </div>
+
+        <div className="health-stat-card">
+          <div className="stat-icon-wrap"><Award size={16} /></div>
+          <div className="stat-content">
+            <span className="stat-val">{r.easy_issues ?? 0}</span>
+            <span className="stat-label">Beginner Issues ({Math.round((r.easy_ratio || 0) * 100)}%)</span>
+          </div>
+        </div>
+
+        <div className="health-stat-card">
+          <div className="stat-icon-wrap"><MessageSquare size={16} /></div>
+          <div className="stat-content">
+            <span className="stat-val">{r.avg_comments != null ? `${r.avg_comments}` : "—"}</span>
+            <span className="stat-label">Avg Comments / Issue</span>
           </div>
         </div>
       </div>
 
+      {/* ── Documentation Files Audit ── */}
+      <div className="health-section">
+        <div className="health-section-head">
+          <FileCheck size={13} style={{ color: "var(--gsoc-yellow-active)" }} />
+          <span>Documentation Audit</span>
+        </div>
+        <div className="docs-badge-grid">
+          <div className={`doc-audit-chip ${files.readme ? "doc-chip-ok" : "doc-chip-missing"}`}>
+            <span className="doc-dot" /> README
+          </div>
+          <div className={`doc-audit-chip ${files.contributing ? "doc-chip-ok" : "doc-chip-missing"}`}>
+            <span className="doc-dot" /> CONTRIBUTING
+          </div>
+          <div className={`doc-audit-chip ${files.license ? "doc-chip-ok" : "doc-chip-missing"}`}>
+            <span className="doc-dot" /> LICENSE
+          </div>
+          <div className={`doc-audit-chip ${files.code_of_conduct ? "doc-chip-ok" : "doc-chip-missing"}`}>
+            <span className="doc-dot" /> CODE_OF_CONDUCT
+          </div>
+        </div>
+      </div>
+
+      {/* ── Category Breakdown ── */}
+      {breakdown.length > 0 && (
+        <div className="health-section">
+          <div className="health-section-head">
+            <Zap size={13} style={{ color: "var(--gsoc-yellow-active)" }} />
+            <span>Health Breakdown</span>
+          </div>
+          <div className="breakdown-list">
+            {breakdown.map((b, idx) => {
+              const pct = Math.round((b.score / b.max) * 100);
+              return (
+                <div key={idx} className="breakdown-item">
+                  <div className="breakdown-item-header">
+                    <span className="breakdown-category">{b.category}</span>
+                    <span className="breakdown-score">{b.score}/{b.max} pts</span>
+                  </div>
+                  <div className="breakdown-bar-bg">
+                    <div 
+                      className="breakdown-bar-fill" 
+                      style={{ width: `${pct}%`, background: pct >= 75 ? "var(--gsoc-yellow)" : pct >= 50 ? "#F59E0B" : "#DC2626" }} 
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* ── Dev Environment Setup Hint ── */}
+      {health.setup_hint && (
+        <div className="setup-hint-card">
+          <div className="setup-hint-head">
+            <div className="setup-hint-title">
+              <Terminal size={13} />
+              <span>Recommended Dev Environment</span>
+            </div>
+            <button className="btn-copy-setup" onClick={copySetupHint} title="Copy setup command">
+              {copiedSetup ? <Check size={12} /> : <Copy size={12} />}
+              <span>{copiedSetup ? "Copied" : "Copy"}</span>
+            </button>
+          </div>
+          <code className="setup-hint-code">{health.setup_hint}</code>
+        </div>
+      )}
+
+      {/* ── Interactive Onboarding Checklist ── */}
       {checklist.length > 0 && (
-        <>
-          <div className="section-header" style={{ marginTop: "10px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span style={{ display: "flex", alignItems: "center", gap: "6px" }}><CheckCircle2 size={11} /> Onboarding Checklist</span>
-            <span style={{ fontSize: "10px", color: "var(--text-accent)", fontWeight: "bold" }}>
-              {completedCount} of {checklist.length} done
+        <div className="health-section">
+          <div className="health-section-head" style={{ justifyContent: "space-between" }}>
+            <span style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+              <CheckCircle2 size={13} style={{ color: "var(--gsoc-yellow-active)" }} />
+              <span>Contributor Onboarding Checklist</span>
+            </span>
+            <span className="checklist-progress-badge">
+              {completedCount} / {checklist.length} ({progressPercent}%)
             </span>
           </div>
-          
-          <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+
+          <div className="checklist-progress-bar">
+            <div className="checklist-progress-fill" style={{ width: `${progressPercent}%` }} />
+          </div>
+
+          <div className="checklist-items-wrap">
             {checklist.map((item) => {
               const isDone = !!checkedItems[item.key];
               return (
                 <div 
                   key={item.key} 
                   onClick={() => toggleCheck(item.key)}
-                  style={{
-                    display: "flex",
-                    alignItems: "flex-start",
-                    gap: "10px",
-                    padding: "10px 12px",
-                    background: isDone ? "var(--green-50)" : "var(--bg-card)",
-                    border: isDone ? "1px solid var(--green-150)" : "1px solid var(--border)",
-                    borderRadius: "6px",
-                    cursor: "pointer",
-                    transition: "all 0.15s ease",
-                    boxShadow: "var(--shadow-xs)"
-                  }}
+                  className={`checklist-item ${isDone ? "checklist-item-done" : ""}`}
                 >
                   <input 
                     type="checkbox" 
                     checked={isDone}
-                    onChange={() => {}} // Handled by div onClick
-                    style={{ 
-                      marginTop: "3px", 
-                      cursor: "pointer",
-                      width: "14px",
-                      height: "14px",
-                      accentColor: "var(--accent)"
-                    }}
+                    onChange={() => {}} // Controlled via parent div onClick
+                    className="checklist-checkbox"
                   />
-                  <div style={{ 
-                    flex: 1, 
-                    fontSize: "12px", 
-                    lineHeight: "1.4",
-                    color: isDone ? "var(--text-muted)" : "var(--text-secondary)",
-                    textDecoration: isDone ? "line-through" : "none",
-                    fontFamily: item.type === "setup" ? "'JetBrains Mono', monospace" : "inherit"
-                  }}>
+                  <div className="checklist-label">
                     <SafeText value={item.label} />
                   </div>
                 </div>
               );
             })}
           </div>
-        </>
+        </div>
       )}
     </div>
   );

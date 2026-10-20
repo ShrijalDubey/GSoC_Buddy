@@ -4,12 +4,13 @@ export async function api(path, options = {}) {
   let response;
   try {
     response = await fetch(`${API_BASE}${path}`, {
+      credentials: "include",
       headers: { "Content-Type": "application/json", ...(options.headers || {}) },
       ...options,
     });
   } catch (error) {
     throw new Error(
-      `Could not reach the Atlo API. Make sure the backend is running on http://127.0.0.1:8000. ${error.message}`
+      `Could not reach the GSoC Buddy API. Make sure the backend is running on http://127.0.0.1:8000. ${error.message}`
     );
   }
 
@@ -39,4 +40,20 @@ export async function exportContext(repoId, { scope, issueId, format, share }) {
   if (share) params.set("share", "true");
   if (issueId) params.set("issue_id", issueId);
   return api(`/api/repos/${repoId}/export?${params.toString()}`);
+}
+
+export async function getCurrentUser() {
+  try {
+    return await api("/api/auth/me");
+  } catch (e) {
+    return null;
+  }
+}
+
+export async function doMockLogin() {
+  return api("/api/auth/mock-login", { method: "POST" });
+}
+
+export async function doLogout() {
+  return api("/api/auth/logout", { method: "POST" });
 }
