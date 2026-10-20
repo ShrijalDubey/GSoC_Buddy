@@ -49,7 +49,7 @@ export default function AppPage() {
 
   const {
     repoUrl, setRepoUrl, activeRepo, graph, issues, health, busy, ingest, explain, feedback, doExport,
-    repoExplanation, explainRepo, clearRepoExplanation,
+    repoExplanation, explainRepo, clearRepoExplanation, ingestStatus,
   } = useRepoData(flash);
   const [explainOpen, setExplainOpen] = useState(false);
   async function handleExplainRepo() {
@@ -58,6 +58,19 @@ export default function AppPage() {
     await explainRepo();
   }
   const { panelWidth, startResize } = usePanelResize();
+
+  const [theme, setTheme] = useState(() => {
+    return localStorage.getItem("theme") || "light";
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    localStorage.setItem("theme", theme);
+  }, [theme]);
+
+  const toggleTheme = () => {
+    setTheme((t) => (t === "light" ? "dark" : "light"));
+  };
 
   const [selectedIssue, setSelectedIssue] = useState(null);
   const [focusedFile, setFocusedFile] = useState(null);
@@ -114,10 +127,49 @@ export default function AppPage() {
       <Header
         activeRepo={activeRepo} graph={graph} issues={issues}
         onExportJson={() => doExport("json", selectedIssue)}
+        onExportHtml={async () => {
+          if (!activeRepo) return;
+          try {
+            const res = await fetch(`/api/repos/${activeRepo.id}/export?scope=${selectedIssue ? "issue" : "repo"}&format=html${selectedIssue ? `&issue_id=${selectedIssue.id}` : ""}`);
+            if (res.ok) {
+              const html = await res.text();
+              const blob = new Blob([html], { type: "text/html" });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = `atlo-export-${activeRepo.owner}-${activeRepo.repo}.html`;
+              document.body.appendChild(a);
+              a.click();
+              document.body.removeChild(a);
+              URL.revokeObjectURL(url);
+              flash("HTML report downloaded successfully!");
+            }
+          } catch (e) {
+            flash("Failed to download HTML report", "error");
+          }
+        }}
+        onShareLink={async () => {
+          if (!activeRepo) return;
+          try {
+            const res = await fetch(`/api/repos/${activeRepo.id}/export?scope=${selectedIssue ? "issue" : "repo"}&format=html&share=true${selectedIssue ? `&issue_id=${selectedIssue.id}` : ""}`);
+            if (res.ok) {
+              const data = await res.json();
+              if (data.share_link?.url) {
+                const fullUrl = `${window.location.origin}${data.share_link.url}`;
+                await navigator.clipboard.writeText(fullUrl);
+                flash("Share link copied to clipboard!");
+              }
+            }
+          } catch (e) {
+            flash("Failed to generate share link", "error");
+          }
+        }}
         onExplainRepo={handleExplainRepo}
         explaining={busy === "explain-repo"}
         user={user}
         onLogout={handleLogout}
+        theme={theme}
+        onToggleTheme={toggleTheme}
       />
 
       <LeftPanel
@@ -147,10 +199,11 @@ export default function AppPage() {
           activeRepo={activeRepo}
           colorMode={colorMode}
           onColorModeChange={setColorMode}
+          theme={theme}
         />
       </div>
 
-      <LoadingOverlay show={busy === "ingest"} />
+      <LoadingOverlay show={busy === "ingest"} stage={ingestStatus?.stage} progress={ingestStatus?.progress} theme={theme} />
       <Toast toast={toast} />
       <ExplainRepoModal
         open={explainOpen}

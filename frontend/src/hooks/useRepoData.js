@@ -7,14 +7,37 @@ export function useRepoData(flash) {
   const [graph, setGraph] = useState({ nodes: [], edges: [] });
   const [issues, setIssues] = useState([]);
   const [health, setHealth] = useState(null);
+  const [ingestStatus, setIngestStatus] = useState({ stage: "queued", progress: 0 });
   const [busy, setBusy] = useState("");
 
   const ingest = useCallback(async () => {
     if (!repoUrl.trim()) return null;
     setBusy("ingest");
+    setIngestStatus({ stage: "queued", progress: 0 });
     try {
+      const initRes = await api("/api/repos", { method: "POST", body: JSON.stringify({ url: repoUrl.trim() }) });
+      
+      // If async queued, poll status
+      if (initRes.status === "queued") {
+        let isDone = false;
+        while (!isDone) {
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+          const status = await api(`/api/repos/ingest/status?url=${encodeURIComponent(repoUrl.trim())}`);
+          
+          setIngestStatus({ stage: status.stage, progress: status.progress });
+          
+          if (status.stage === "completed") {
+            isDone = true;
+          } else if (status.stage === "failed") {
+            throw new Error(status.error || "Ingestion failed.");
+          }
+        }
+      }
+
+      // Fetch completed repo payload from cache
       const repo = await api("/api/repos", { method: "POST", body: JSON.stringify({ url: repoUrl.trim() }) });
       setActiveRepo(repo);
+
       const [g, iss, h] = await Promise.all([
         api(`/api/repos/${repo.id}/graph`),
         api(`/api/repos/${repo.id}/issues`),
@@ -112,5 +135,6 @@ export function useRepoData(flash) {
     repoUrl, setRepoUrl, activeRepo, graph, issues, setIssues, health, busy,
     ingest, explain, feedback, doExport,
     repoExplanation, explainRepo, clearRepoExplanation: () => setRepoExplanation(null),
+    ingestStatus,
   };
 }

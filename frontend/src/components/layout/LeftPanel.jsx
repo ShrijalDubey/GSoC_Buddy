@@ -1,13 +1,16 @@
-import { ChevronLeft, ChevronRight, Folder, ListTodo, AlignLeft, Heart, User } from "lucide-react";
+import { ChevronLeft, ChevronRight, Folder, ListTodo, AlignLeft, Heart, User, GitFork } from "lucide-react";
 import LoadTab from "../panel/LoadTab";
+import TreeTab from "../panel/TreeTab";
 import IssuesTab from "../panel/IssuesTab";
 import DetailTab from "../panel/DetailTab";
 import HealthTab from "../panel/HealthTab";
 import ProfileTab from "../panel/ProfileTab";
+import SkeletonLoader from "../ui/SkeletonLoader";
 
 export default function LeftPanel({ panelOpen, setPanelOpen, tab, setTab, onStartResize, issuesCount, user, flash, ...tabProps }) {
   const tabs = [
     { id: "load", icon: <Folder size={13} />, label: "Load" },
+    { id: "tree", icon: <GitFork size={13} style={{ transform: "rotate(90deg)" }} />, label: "Files" },
     { id: "issues", icon: <ListTodo size={13} />, label: issuesCount ? `Issues (${issuesCount})` : "Issues" },
     { id: "detail", icon: <AlignLeft size={13} />, label: "Detail" },
     { id: "health", icon: <Heart size={13} />, label: "Health" },
@@ -48,24 +51,44 @@ export default function LeftPanel({ panelOpen, setPanelOpen, tab, setTab, onStar
             busy={tabProps.busy} onIngest={tabProps.onIngest}
           />
         )}
-        {tab === "issues" && (
-          <IssuesTab
-            activeRepo={tabProps.activeRepo} issues={tabProps.issues} filtered={tabProps.filtered}
-            selectedIssue={tabProps.selectedIssue} onSelectIssue={tabProps.onSelectIssue}
-            q={tabProps.q} setQ={tabProps.setQ} sort={tabProps.sort} setSort={tabProps.setSort}
-            diff={tabProps.diff} setDiff={tabProps.setDiff} labelF={tabProps.labelF} setLabelF={tabProps.setLabelF}
-            groupFilter={tabProps.groupFilter} setGroupFilter={tabProps.setGroupFilter}
-            user={user}
+        {tab === "tree" && (
+          <TreeTab
+            graph={tabProps.graph}
+            onFocusFile={tabProps.onFocusFile}
           />
+        )}
+        {tab === "issues" && (
+          tabProps.busy === "ingest" ? (
+            <SkeletonLoader type="issues" />
+          ) : (
+            <IssuesTab
+              activeRepo={tabProps.activeRepo} issues={tabProps.issues} filtered={tabProps.filtered}
+              selectedIssue={tabProps.selectedIssue} onSelectIssue={tabProps.onSelectIssue}
+              q={tabProps.q} setQ={tabProps.setQ} sort={tabProps.sort} setSort={tabProps.setSort}
+              diff={tabProps.diff} setDiff={tabProps.setDiff} labelF={tabProps.labelF} setLabelF={tabProps.setLabelF}
+              groupFilter={tabProps.groupFilter} setGroupFilter={tabProps.setGroupFilter}
+              user={user}
+            />
+          )
         )}
         {tab === "detail" && (
-          <DetailTab
-            selectedIssue={tabProps.selectedIssue} graph={tabProps.graph} busy={tabProps.busy}
-            onExplain={tabProps.onExplain} onFeedback={tabProps.onFeedback} onFocusFile={tabProps.onFocusFile}
-            activeRepo={tabProps.activeRepo} user={user}
-          />
+          tabProps.busy === "ingest" ? (
+            <SkeletonLoader type="detail" />
+          ) : (
+            <DetailTab
+              selectedIssue={tabProps.selectedIssue} graph={tabProps.graph} busy={tabProps.busy}
+              onExplain={tabProps.onExplain} onFeedback={tabProps.onFeedback} onFocusFile={tabProps.onFocusFile}
+              activeRepo={tabProps.activeRepo} user={user} onSelectIssue={tabProps.onSelectIssue}
+            />
+          )
         )}
-        {tab === "health" && <HealthTab health={tabProps.health} />}
+        {tab === "health" && (
+          tabProps.busy === "ingest" ? (
+            <SkeletonLoader type="health" />
+          ) : (
+            <HealthTab health={tabProps.health} activeRepo={tabProps.activeRepo} />
+          )
+        )}
         {tab === "profile" && <ProfileTab user={user} flash={flash} />}
       </div>
     </aside>

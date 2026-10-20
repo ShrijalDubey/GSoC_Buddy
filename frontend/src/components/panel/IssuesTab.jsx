@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import { Search, Filter, CircleDot, Clock, Copy, AlertTriangle } from "lucide-react";
 
 const SORT_OPTS = [
@@ -19,6 +20,14 @@ export default function IssuesTab({
   q, setQ, sort, setSort, diff, setDiff, labelF, setLabelF,
   user, groupFilter, setGroupFilter,
 }) {
+  const [visibleCount, setVisibleCount] = useState(50);
+
+  // Reset pagination count on filter changes
+  useEffect(() => {
+    setVisibleCount(50);
+  }, [q, sort, diff, labelF, groupFilter]);
+
+  const visibleFiltered = filtered.slice(0, visibleCount);
   if (!issues.length) {
     return <div className="empty-state">{activeRepo ? "No issues found for this repository." : "Load a repository first."}</div>;
   }
@@ -72,12 +81,25 @@ export default function IssuesTab({
 
         <div className="issues-meta">
           <span className="issue-count-badge"><CircleDot size={10} /> {filtered.length} of {issues.length}</span>
-          {selectedIssue && <span className="issues-selected-hint">Issue #{selectedIssue.number} selected</span>}
+          {selectedIssue && (
+            <button className="banner-clear-btn" onClick={() => onSelectIssue(null)}>
+              Deselect issue
+            </button>
+          )}
         </div>
       </div>
 
+      {selectedIssue && (
+        <div className="active-issue-banner">
+          <span>Focusing issue #{selectedIssue.number}</span>
+          <button className="banner-clear-btn" onClick={() => onSelectIssue(null)}>
+            View full graph ✕
+          </button>
+        </div>
+      )}
+
       <div className="issue-list">
-        {filtered.map((iss) => {
+        {visibleFiltered.map((iss) => {
           const conf  = Math.round((iss.first_pr_confidence || 0) * 100);
           const isSel = selectedIssue?.id === iss.id;
           const group = iss.group || "open";
@@ -85,7 +107,7 @@ export default function IssuesTab({
           const hasDups = iss.duplicate_ids?.length > 0;
 
           return (
-            <button key={iss.id} className={`issue-card ${isSel ? "selected" : ""}`} onClick={() => onSelectIssue(iss)}>
+            <button key={iss.id} className={`issue-card ${isSel ? "selected" : ""}`} onClick={() => onSelectIssue(isSel ? null : iss)}>
               <div className="ic-top">
                 <span className="ic-num">#{iss.number}</span>
                 <div className="ic-badges">
@@ -128,6 +150,15 @@ export default function IssuesTab({
             </button>
           );
         })}
+        {filtered.length > visibleCount && (
+          <button 
+            className="btn-secondary" 
+            onClick={() => setVisibleCount((prev) => prev + 50)}
+            style={{ margin: "10px 0", width: "100%", justifyContent: "center" }}
+          >
+            Show More Issues (+50)
+          </button>
+        )}
         {!filtered.length && <div className="empty-state">No issues match the current filters.</div>}
       </div>
     </>

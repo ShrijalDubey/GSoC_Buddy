@@ -3,12 +3,16 @@ import httpx
 import datetime
 from typing import Optional
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Request, HTTPException, Response
+from fastapi import FastAPI, Request, HTTPException, Response, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse, HTMLResponse
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from pydantic import BaseModel
+
+# In-memory progress tracker for repo ingestion
+# Key: repo_url (string) -> Value: dict(stage=string, progress=int, error=str, repo_id=int)
+ingestion_status = {}
 
 from backend.config import settings
 from backend.db import init_db, get_db_connection
@@ -358,37 +362,129 @@ def update_user_profile_endpoint(payload: UserProfileUpdateRequest, request: Req
 
     return {"status": "ok"}
 
-@app.post("/api/repos", response_model=Repository)
-def ingest_repo_endpoint(payload: RepoIngestRequest):
+def run_ingestion_background(url: str, force_refresh: bool):
+    from backend.services.ingestion import ingest_repository
+    from backend.services.graph_builder import build_dependency_graph
+    from backend.services.mapper import run_mapping_for_repo
+    from backend.services.signals import compute_and_persist_signals
+
+    try:
+        logger.info(f"Background task: starting ingestion for {url}")
+        
+        # Update stage to fetching metadata
+        ingestion_status[url] = {"stage": "fetching_metadata", "progress": 15, "error": None, "repo_id": None}
+        
+        # Update stage to downloading contents (longest part of ingest_repository)
+        ingestion_status[url] = {"stage": "downloading_contents", "progress": 40, "error": None, "repo_id": None}
+        repo = ingest_repository(url, force_refresh=force_refresh)
+        
+        # Update stage to building graph
+        ingestion_status[url] = {"stage": "building_graph", "progress": 70, "error": None, "repo_id": repo.id}
+        build_dependency_graph(repo.id)
+        
+        # Update stage to mapping issues
+        ingestion_status[url] = {"stage": "mapping_issues", "progress": 85, "error": None, "repo_id": repo.id}
+        run_mapping_for_repo(repo.id)
+        
+        # Update stage to calculating signals
+        ingestion_status[url] = {"stage": "calculating_signals", "progress": 95, "error": None, "repo_id": repo.id}
+        compute_and_persist_signals(repo.id)
+        
+        # Completed
+        ingestion_status[url] = {"stage": "completed", "progress": 100, "error": None, "repo_id": repo.id}
+        logger.info(f"Background task: completed ingestion for {url}")
+        
+    except Exception as e:
+        logger.error(f"Background ingestion failed for {url}: {e}", exc_info=True)
+        ingestion_status[url] = {"stage": "failed", "progress": 100, "error": str(e), "repo_id": None}
+
+
+@app.post("/api/repos")
+def ingest_repo_endpoint(payload: RepoIngestRequest, background_tasks: BackgroundTasks):
     """
     Endpoint to trigger repository ingestion and caching.
     Supports force_refresh to fetch again from GitHub.
-    Once ingested, automatically builds the dependency graph.
+    Runs asynchronously as a background task.
     """
-    logger.info(f"Received request to ingest repository: {payload.url}")
-    repo = ingest_repository(payload.url, force_refresh=payload.force_refresh)
-    
-    # Auto build dependency graph on ingestion
+    from backend.services.ingestion import get_cached_repository, parse_github_url
     try:
-        from backend.services.graph_builder import build_dependency_graph
-        build_dependency_graph(repo.id)
-    except Exception as e:
-        logger.error(f"Failed to build dependency graph for repo {repo.id}: {e}", exc_info=True)
-
-    # Auto run issue→file mapping after graph build
-    try:
-        run_mapping_for_repo(repo.id)
-    except Exception as e:
-        logger.error(f"Failed to run issue mapping for repo {repo.id}: {e}", exc_info=True)
-
-    # Auto compute signals after mappings exist
-    try:
-        from backend.services.signals import compute_and_persist_signals
-        compute_and_persist_signals(repo.id)
-    except Exception as e:
-        logger.error(f"Failed to compute issue signals for repo {repo.id}: {e}", exc_info=True)
+        owner, repo_name = parse_github_url(payload.url)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
         
-    return repo
+    if not payload.force_refresh:
+        cached = get_cached_repository(owner, repo_name)
+        if cached:
+            logger.info(f"Repository {owner}/{repo_name} found in cache. Returning immediately.")
+            ingestion_status[payload.url] = {
+                "stage": "completed",
+                "progress": 100,
+                "error": None,
+                "repo_id": cached["id"]
+            }
+            # Return cached Repo details directly
+            from backend.models import RepoHealth
+            return {
+                "id": cached["id"],
+                "owner": cached["owner"],
+                "repo": cached["repo"],
+                "ingested_at": cached["ingested_at"],
+                "default_branch": cached["default_branch"] or "main",
+                "health": {
+                    "median_first_response_hours": cached["median_first_response_hours"],
+                    "merge_rate": cached["merge_rate"],
+                    "setup_hint": cached["setup_hint"] or ""
+                }
+            }
+
+    # Start background ingestion task
+    logger.info(f"Triggering background ingestion for: {payload.url}")
+    ingestion_status[payload.url] = {
+        "stage": "queued",
+        "progress": 0,
+        "error": None,
+        "repo_id": None
+    }
+    background_tasks.add_task(run_ingestion_background, payload.url, payload.force_refresh)
+    
+    return JSONResponse(
+        status_code=202,
+        content={
+            "status": "queued",
+            "url": payload.url,
+            "stage": "queued",
+            "progress": 0
+        }
+    )
+
+
+@app.get("/api/repos/ingest/status")
+def get_ingest_status_endpoint(url: str):
+    """
+    Check the current ingestion status of a repository by its URL.
+    """
+    status = ingestion_status.get(url)
+    if not status:
+        from backend.services.ingestion import get_cached_repository, parse_github_url
+        try:
+            owner, repo_name = parse_github_url(url)
+            cached = get_cached_repository(owner, repo_name)
+            if cached:
+                return {
+                    "stage": "completed",
+                    "progress": 100,
+                    "error": None,
+                    "repo_id": cached["id"]
+                }
+        except Exception:
+            pass
+        return {
+            "stage": "not_started",
+            "progress": 0,
+            "error": None,
+            "repo_id": None
+        }
+    return status
 
 @app.get("/api/repos/{id}/graph")
 def get_repo_graph_endpoint(id: int):
@@ -745,12 +841,12 @@ def export_repo_endpoint(
     share: bool = False
 ):
     """
-    Exports repository or single-issue context as AI-consumable JSON or Markdown.
+    Exports repository or single-issue context as AI-consumable JSON, Markdown, or HTML.
     """
-    if format not in ("json", "md"):
-        raise HTTPException(status_code=400, detail="format must be 'json' or 'md'")
+    if format not in ("json", "md", "html"):
+        raise HTTPException(status_code=400, detail="format must be 'json', 'md', or 'html'")
 
-    from backend.services.exporter import build_export_payload, create_share_link, render_export_markdown
+    from backend.services.exporter import build_export_payload, create_share_link, render_export_markdown, render_export_html
 
     try:
         payload = build_export_payload(id, scope=scope, issue_id=issue_id)
@@ -759,14 +855,18 @@ def export_repo_endpoint(
 
     if share:
         share_data = create_share_link(id, scope, issue_id, format)
-        payload["share_link"] = {
-            "token": share_data["token"],
-            "expires_at": share_data["expires_at"],
-            "url": f"/api/exports/{share_data['token']}",
+        return {
+            "share_link": {
+                "token": share_data["token"],
+                "expires_at": share_data["expires_at"],
+                "url": f"/api/exports/{share_data['token']}",
+            }
         }
 
     if format == "md":
         return PlainTextResponse(render_export_markdown(payload), media_type="text/markdown")
+    elif format == "html":
+        return HTMLResponse(render_export_html(payload))
     return payload
 
 @app.get("/api/exports/{token}")
@@ -774,7 +874,7 @@ def get_shared_export_endpoint(token: str):
     """
     Resolves an expiring, read-only AI export share token.
     """
-    from backend.services.exporter import load_share_link, render_export_markdown
+    from backend.services.exporter import load_share_link, render_export_markdown, render_export_html
 
     try:
         data = load_share_link(token)
@@ -783,4 +883,6 @@ def get_shared_export_endpoint(token: str):
 
     if data["format"] == "md":
         return PlainTextResponse(render_export_markdown(data["payload"]), media_type="text/markdown")
+    elif data["format"] == "html":
+        return HTMLResponse(render_export_html(data["payload"]))
     return data["payload"]

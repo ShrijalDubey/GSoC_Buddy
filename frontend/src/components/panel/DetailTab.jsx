@@ -14,7 +14,7 @@ function formatDate(dateStr) {
   }
 }
 
-export default function DetailTab({ selectedIssue, graph, busy, onExplain, onFeedback, onFocusFile, activeRepo, user }) {
+export default function DetailTab({ selectedIssue, graph, busy, onExplain, onFeedback, onFocusFile, activeRepo, user, onSelectIssue }) {
   const [claimed, setClaimed] = useState(false);
   const [branchInfo, setBranchInfo] = useState(null);
   const [copied, setCopied] = useState(null); // 'branch' | 'commit' | 'clone'

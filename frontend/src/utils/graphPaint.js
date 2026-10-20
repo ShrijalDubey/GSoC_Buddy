@@ -12,7 +12,7 @@ export function makeNodePainter(hoveredNodeRef, hasIssueSelection, egoSetRef, bl
     const originalAlpha = ctx.globalAlpha;
     ctx.globalAlpha = node.opacity !== undefined ? node.opacity : 1.0;
 
-    const isHovered    = hoveredNodeRef.current?.path === node.path;
+    const isHovered = hoveredNodeRef.current?.path === node.path;
     const isEgoNeighbor = egoSetRef?.current?.has(node.path) && !isHovered;
 
     // r: base radius drives hover area

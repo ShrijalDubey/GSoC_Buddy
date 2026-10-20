@@ -228,3 +228,251 @@ def load_share_link(token: str) -> Dict[str, Any]:
 
     payload = build_export_payload(row["repo_id"], row["scope"], row["issue_id"])
     return {"payload": payload, "format": row["format"]}
+
+
+def render_export_html(payload: Dict[str, Any]) -> str:
+    repo = payload["repo"]
+    scope = payload["scope"]
+    setup_hint = repo.get("setup_hint", "")
+    guidelines = payload.get("contribution_guidelines") or ["No contribution checklist found."]
+    safety_notice = payload["untrusted_content_notice"]
+
+    guidelines_html = "".join(f"<li>{escape_text(item)}</li>" for item in guidelines)
+
+    issues_html = ""
+    for item in payload["issues"]:
+        issue = item["issue"]
+        mapped_files_html = "".join(
+            f"<li><code>{escape_text(mapping['file_path'])}</code> "
+            f"(Confidence: {mapping['confidence']:.2f}, Term: {escape_text(mapping['matched_term'])})</li>"
+            for mapping in item["mapped_files"]
+        )
+        neighbors_html = ""
+        if item.get("graph_neighbors"):
+            neighbors_html = (
+                f"<p class='neighbors'><strong>Graph Neighbors:</strong> "
+                + ", ".join(f"<code>{escape_text(path)}</code>" for path in item["graph_neighbors"])
+                + "</p>"
+            )
+
+        body_escaped = escape_text(issue.get("body", "") or "No description.")
+        body_html = (
+            f"<div class='untrusted-body'><div class='notice-banner'>UNTRUSTED ISSUE CONTENT</div>"
+            f"<pre>{body_escaped[:2500]}</pre></div>"
+        )
+
+        issues_html += f"""
+        <div class="issue-card">
+            <h3>#{issue['number']} {escape_text(issue['title'])}</h3>
+            <div class="issue-meta">
+                <span class="difficulty difficulty-{issue['difficulty']}">{issue['difficulty'].upper()}</span>
+                <span>Fit Confidence: {issue['first_pr_confidence']:.2f}</span>
+                <span>Blast Radius: {escape_text(item['blast_radius'])}</span>
+            </div>
+            {body_html}
+            <h4>Mapped Files</h4>
+            <ul>{mapped_files_html}</ul>
+            {neighbors_html}
+        </div>
+        """
+
+    html = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Atlo Export: {escape_text(repo['name'])}</title>
+    <style>
+        body {{
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: #f8fafc;
+            color: #0f1a12;
+            line-height: 1.6;
+            margin: 0;
+            padding: 30px;
+        }}
+        .container {{
+            max-width: 900px;
+            margin: 0 auto;
+            background: #ffffff;
+            padding: 40px;
+            border-radius: 8px;
+            box-shadow: 0 4px 16px rgba(15, 26, 18, 0.05);
+            border: 1px solid #e6ebe7;
+        }}
+        h1 {{
+            font-size: 28px;
+            margin-top: 0;
+            color: #16a34a;
+            border-bottom: 2px solid #bbf7d0;
+            padding-bottom: 12px;
+        }}
+        h2 {{
+            font-size: 20px;
+            color: #15803d;
+            margin-top: 30px;
+            border-bottom: 1px solid #e6ebe7;
+            padding-bottom: 8px;
+        }}
+        h3 {{
+            font-size: 16px;
+            margin-top: 0;
+            color: #0f1a12;
+        }}
+        h4 {{
+            font-size: 13px;
+            color: #8b978f;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 8px;
+        }}
+        .meta-grid {{
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin-bottom: 24px;
+        }}
+        .meta-item {{
+            background: #f4fdf7;
+            border: 1px solid #bbf7d0;
+            padding: 12px;
+            border-radius: 6px;
+        }}
+        .meta-lbl {{
+            font-size: 11px;
+            font-weight: bold;
+            text-transform: uppercase;
+            color: #15803d;
+        }}
+        .meta-val {{
+            font-size: 15px;
+            font-weight: 600;
+        }}
+        .safety-notice {{
+            background: #fffbeb;
+            border: 1px solid #fde68a;
+            color: #92400e;
+            padding: 16px;
+            border-radius: 6px;
+            font-size: 13px;
+            margin-bottom: 24px;
+        }}
+        .safety-notice strong {{
+            color: #b45309;
+        }}
+        ul {{
+            padding-left: 20px;
+        }}
+        li {{
+            margin-bottom: 6px;
+        }}
+        code {{
+            font-family: SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace;
+            background: #f1f5f2;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 13px;
+        }}
+        .issue-card {{
+            background: #ffffff;
+            border: 1px solid #e6ebe7;
+            border-radius: 8px;
+            padding: 24px;
+            margin-bottom: 20px;
+            box-shadow: 0 1px 3px rgba(15, 26, 18, 0.03);
+        }}
+        .issue-meta {{
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            font-size: 12px;
+            color: #46524a;
+            margin-bottom: 16px;
+        }}
+        .difficulty {{
+            font-weight: bold;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+        }}
+        .difficulty-easy {{
+            background: #dcfce7;
+            color: #15803d;
+        }}
+        .difficulty-medium {{
+            background: #fef9c3;
+            color: #a16207;
+        }}
+        .difficulty-hard {{
+            background: #fee2e2;
+            color: #b91c1c;
+        }}
+        .untrusted-body {{
+            background: #fafafa;
+            border: 1px solid #e5e7eb;
+            border-radius: 6px;
+            margin-bottom: 16px;
+            overflow: hidden;
+        }}
+        .notice-banner {{
+            background: #ef4444;
+            color: #ffffff;
+            font-size: 10px;
+            font-weight: bold;
+            text-align: center;
+            padding: 3px;
+            letter-spacing: 0.1em;
+        }}
+        .untrusted-body pre {{
+            margin: 0;
+            padding: 12px;
+            font-size: 12.5px;
+            white-space: pre-wrap;
+            word-break: break-all;
+            font-family: inherit;
+        }}
+        .neighbors {{
+            font-size: 12px;
+            color: #46524a;
+        }}
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Atlo AI Context Report</h1>
+        <div class="meta-grid">
+            <div class="meta-item">
+                <div class="meta-lbl">Repository</div>
+                <div class="meta-val">{escape_text(repo['name'])}</div>
+            </div>
+            <div class="meta-item">
+                <div class="meta-lbl">Scope</div>
+                <div class="meta-val">{escape_text(scope.upper())}</div>
+            </div>
+            <div class="meta-item">
+                <div class="meta-lbl">Setup Hint</div>
+                <div class="meta-val">{escape_text(setup_hint or "None provided")}</div>
+            </div>
+            <div class="meta-item">
+                <div class="meta-lbl">Export Date</div>
+                <div class="meta-val">{datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")}</div>
+            </div>
+        </div>
+
+        <div class="safety-notice">
+            <strong>Safety Notice:</strong> {escape_text(safety_notice)}
+        </div>
+
+        <h2>Contribution Checklist</h2>
+        <ul>{guidelines_html}</ul>
+
+        <h2>Issues Context</h2>
+        {issues_html}
+
+        <h2>Graph Metadata</h2>
+        <p>This export includes metadata for a subgraph containing <strong>{len(payload['graph']['nodes'])}</strong> file nodes and <strong>{len(payload['graph']['edges'])}</strong> dependency links.</p>
+    </div>
+</body>
+</html>
+"""
+    return html
+
