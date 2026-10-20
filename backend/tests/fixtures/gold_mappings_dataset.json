@@ -1,0 +1,510 @@
+[
+  {
+    "id": 1,
+    "repo": "python/auth-service",
+    "issue": {
+      "id": 101,
+      "title": "Unhandled exception in auth token verification",
+      "body": "Traceback (most recent call last):\n  File \"/app/src/api/auth.py\", line 88, in verify_token\n    raise InvalidTokenError(\"Token expired\")"
+    },
+    "repo_vocab": [
+      {"term": "src/api/auth.py", "type": "path", "path": "src/api/auth.py"},
+      {"term": "auth.py", "type": "filename", "path": "src/api/auth.py"},
+      {"term": "verify_token", "type": "symbol", "path": "src/api/auth.py"},
+      {"term": "src/models/user.py", "type": "path", "path": "src/models/user.py"},
+      {"term": "user.py", "type": "filename", "path": "src/models/user.py"}
+    ],
+    "files": ["src/api/auth.py"]
+  },
+  {
+    "id": 2,
+    "repo": "python/auth-service",
+    "issue": {
+      "id": 102,
+      "title": "KeyError in `validate_jwt_token` helper",
+      "body": "When payload does not contain exp claim, `validate_jwt_token` raises KeyError instead of ValueError."
+    },
+    "repo_vocab": [
+      {"term": "src/auth/jwt.py", "type": "path", "path": "src/auth/jwt.py"},
+      {"term": "jwt.py", "type": "filename", "path": "src/auth/jwt.py"},
+      {"term": "validate_jwt_token", "type": "symbol", "path": "src/auth/jwt.py"},
+      {"term": "src/db/session.py", "type": "path", "path": "src/db/session.py"}
+    ],
+    "files": ["src/auth/jwt.py"]
+  },
+  {
+    "id": 3,
+    "repo": "python/security",
+    "issue": {
+      "id": 103,
+      "title": "tokenValidator throws unhandled exception on malformed header",
+      "body": "Passing an empty Bearer string causes tokenValidator to fail during decode."
+    },
+    "repo_vocab": [
+      {"term": "src/security/token_validator.py", "type": "path", "path": "src/security/token_validator.py"},
+      {"term": "token_validator.py", "type": "filename", "path": "src/security/token_validator.py"},
+      {"term": "token_validator", "type": "symbol", "path": "src/security/token_validator.py"},
+      {"term": "src/security/crypto.py", "type": "path", "path": "src/security/crypto.py"}
+    ],
+    "files": ["src/security/token_validator.py"]
+  },
+  {
+    "id": 4,
+    "repo": "python/database",
+    "issue": {
+      "id": 104,
+      "title": "Check connection pool leaks in db/engine.py.",
+      "body": "During shutdown, connections remain open. Please inspect db/engine.py. for unclosed sockets."
+    },
+    "repo_vocab": [
+      {"term": "db/engine.py", "type": "path", "path": "db/engine.py"},
+      {"term": "engine.py", "type": "filename", "path": "db/engine.py"},
+      {"term": "db/migrations.py", "type": "path", "path": "db/migrations.py"}
+    ],
+    "files": ["db/engine.py"]
+  },
+  {
+    "id": 5,
+    "repo": "typescript/webapp",
+    "issue": {
+      "id": 105,
+      "title": "Crash rendering user profile component",
+      "body": "TypeError: Cannot read properties of undefined (reading 'avatar')\n  at UserProfile (src/components/UserProfile.tsx:88:12)\n  at renderWithHooks"
+    },
+    "repo_vocab": [
+      {"term": "src/components/UserProfile.tsx", "type": "path", "path": "src/components/UserProfile.tsx"},
+      {"term": "UserProfile.tsx", "type": "filename", "path": "src/components/UserProfile.tsx"},
+      {"term": "UserProfile", "type": "symbol", "path": "src/components/UserProfile.tsx"},
+      {"term": "src/components/Sidebar.tsx", "type": "path", "path": "src/components/Sidebar.tsx"}
+    ],
+    "files": ["src/components/UserProfile.tsx"]
+  },
+  {
+    "id": 6,
+    "repo": "typescript/webapp",
+    "issue": {
+      "id": 106,
+      "title": "index.tsx broken in settings modal",
+      "body": "Cannot load preferences tab inside modal view. Error occurs in settings index.tsx."
+    },
+    "repo_vocab": [
+      {"term": "src/components/settings/index.tsx", "type": "path", "path": "src/components/settings/index.tsx"},
+      {"term": "index.tsx", "type": "filename", "path": "src/components/settings/index.tsx"},
+      {"term": "src/pages/index.tsx", "type": "path", "path": "src/pages/index.tsx"},
+      {"term": "index.tsx", "type": "filename", "path": "src/pages/index.tsx"},
+      {"term": "src/components/common/index.tsx", "type": "path", "path": "src/components/common/index.tsx"},
+      {"term": "index.tsx", "type": "filename", "path": "src/components/common/index.tsx"}
+    ],
+    "files": ["src/components/settings/index.tsx"]
+  },
+  {
+    "id": 7,
+    "repo": "typescript/webapp",
+    "issue": {
+      "id": 107,
+      "title": "useDebounce hook emits memory leak warning on unmount",
+      "body": "Timer is not cleared when component unmounts quickly."
+    },
+    "repo_vocab": [
+      {"term": "src/hooks/useDebounce.ts", "type": "path", "path": "src/hooks/useDebounce.ts"},
+      {"term": "useDebounce.ts", "type": "filename", "path": "src/hooks/useDebounce.ts"},
+      {"term": "useDebounce", "type": "symbol", "path": "src/hooks/useDebounce.ts"},
+      {"term": "src/hooks/useThrottle.ts", "type": "path", "path": "src/hooks/useThrottle.ts"}
+    ],
+    "files": ["src/hooks/useDebounce.ts"]
+  },
+  {
+    "id": 8,
+    "repo": "typescript/api",
+    "issue": {
+      "id": 108,
+      "title": "Express router returns 500 on /api/v1/billing/invoices",
+      "body": "Invoice calculation fails when tax rate is zero in billing router."
+    },
+    "repo_vocab": [
+      {"term": "src/routes/billing.ts", "type": "path", "path": "src/routes/billing.ts"},
+      {"term": "billing.ts", "type": "filename", "path": "src/routes/billing.ts"},
+      {"term": "src/routes/users.ts", "type": "path", "path": "src/routes/users.ts"},
+      {"term": "users.ts", "type": "filename", "path": "src/routes/users.ts"}
+    ],
+    "files": ["src/routes/billing.ts"]
+  },
+  {
+    "id": 9,
+    "repo": "golang/backend",
+    "issue": {
+      "id": 109,
+      "title": "Panic in session management goroutine",
+      "body": "panic: runtime error: invalid memory address or nil pointer dereference\n[signal SIGSEGV: segmentation violation code=0x1 addr=0x0 pc=0x871a2b]\npkg/auth/session.go:124 +0x5a"
+    },
+    "repo_vocab": [
+      {"term": "pkg/auth/session.go", "type": "path", "path": "pkg/auth/session.go"},
+      {"term": "session.go", "type": "filename", "path": "pkg/auth/session.go"},
+      {"term": "pkg/auth/token.go", "type": "path", "path": "pkg/auth/token.go"}
+    ],
+    "files": ["pkg/auth/session.go"]
+  },
+  {
+    "id": 10,
+    "repo": "golang/backend",
+    "issue": {
+      "id": 110,
+      "title": "SessionManager.RevokeToken fails under high concurrency",
+      "body": "Concurrent map write detected in RevokeToken during automated load tests."
+    },
+    "repo_vocab": [
+      {"term": "pkg/auth/session_manager.go", "type": "path", "path": "pkg/auth/session_manager.go"},
+      {"term": "session_manager.go", "type": "filename", "path": "pkg/auth/session_manager.go"},
+      {"term": "SessionManager", "type": "symbol", "path": "pkg/auth/session_manager.go"},
+      {"term": "RevokeToken", "type": "symbol", "path": "pkg/auth/session_manager.go"},
+      {"term": "pkg/auth/cookie.go", "type": "path", "path": "pkg/auth/cookie.go"}
+    ],
+    "files": ["pkg/auth/session_manager.go"]
+  },
+  {
+    "id": 11,
+    "repo": "golang/backend",
+    "issue": {
+      "id": 111,
+      "title": "CORSMiddleware blocks preflight requests from valid origins",
+      "body": "Preflight OPTIONS requests are rejected when origin header contains subdomains."
+    },
+    "repo_vocab": [
+      {"term": "pkg/middleware/cors.go", "type": "path", "path": "pkg/middleware/cors.go"},
+      {"term": "cors.go", "type": "filename", "path": "pkg/middleware/cors.go"},
+      {"term": "CORSMiddleware", "type": "symbol", "path": "pkg/middleware/cors.go"},
+      {"term": "pkg/middleware/logger.go", "type": "path", "path": "pkg/middleware/logger.go"}
+    ],
+    "files": ["pkg/middleware/cors.go"]
+  },
+  {
+    "id": 12,
+    "repo": "python/users",
+    "issue": {
+      "id": 112,
+      "title": "user_registration_service throws duplicate email error",
+      "body": "Registration flow does not handle existing lowercase email uniqueness properly."
+    },
+    "repo_vocab": [
+      {"term": "services/user_registration_service.py", "type": "path", "path": "services/user_registration_service.py"},
+      {"term": "user_registration_service.py", "type": "filename", "path": "services/user_registration_service.py"},
+      {"term": "services/login_service.py", "type": "path", "path": "services/login_service.py"}
+    ],
+    "files": ["services/user_registration_service.py"]
+  },
+  {
+    "id": 13,
+    "repo": "python/database",
+    "issue": {
+      "id": 113,
+      "title": "AsyncSession pool exhaustion under heavy query load",
+      "body": "Connections in backend/database/session.py are not returned to pool on client disconnect."
+    },
+    "repo_vocab": [
+      {"term": "backend/database/session.py", "type": "path", "path": "backend/database/session.py"},
+      {"term": "session.py", "type": "filename", "path": "backend/database/session.py"},
+      {"term": "backend/database/models.py", "type": "path", "path": "backend/database/models.py"}
+    ],
+    "files": ["backend/database/session.py"]
+  },
+  {
+    "id": 14,
+    "repo": "typescript/store",
+    "issue": {
+      "id": 114,
+      "title": "CartReducer fails to recalculate total after item removal",
+      "body": "Dispatching REMOVE_ITEM leaves subtotal in previous state."
+    },
+    "repo_vocab": [
+      {"term": "src/store/cartReducer.ts", "type": "path", "path": "src/store/cartReducer.ts"},
+      {"term": "cartReducer.ts", "type": "filename", "path": "src/store/cartReducer.ts"},
+      {"term": "CartReducer", "type": "symbol", "path": "src/store/cartReducer.ts"},
+      {"term": "src/store/userReducer.ts", "type": "path", "path": "src/store/userReducer.ts"}
+    ],
+    "files": ["src/store/cartReducer.ts"]
+  },
+  {
+    "id": 15,
+    "repo": "python/cli",
+    "issue": {
+      "id": 115,
+      "title": "--skip-cache flag in cli/runner.py is ignored",
+      "body": "The command line option --skip-cache is parsed in cli/runner.py but never forwarded to executor."
+    },
+    "repo_vocab": [
+      {"term": "cli/runner.py", "type": "path", "path": "cli/runner.py"},
+      {"term": "runner.py", "type": "filename", "path": "cli/runner.py"},
+      {"term": "cli/config.py", "type": "path", "path": "cli/config.py"}
+    ],
+    "files": ["cli/runner.py"]
+  },
+  {
+    "id": 16,
+    "repo": "golang/worker",
+    "issue": {
+      "id": 116,
+      "title": "WorkerPool deadlock when buffer queue is full",
+      "body": "Channel buffer deadlock in internal/worker/pool.go when worker count exceeds channel capacity."
+    },
+    "repo_vocab": [
+      {"term": "internal/worker/pool.go", "type": "path", "path": "internal/worker/pool.go"},
+      {"term": "pool.go", "type": "filename", "path": "internal/worker/pool.go"},
+      {"term": "WorkerPool", "type": "symbol", "path": "internal/worker/pool.go"},
+      {"term": "internal/worker/job.go", "type": "path", "path": "internal/worker/job.go"}
+    ],
+    "files": ["internal/worker/pool.go"]
+  },
+  {
+    "id": 17,
+    "repo": "typescript/security",
+    "issue": {
+      "id": 117,
+      "title": "VerifyAuthToken rejects bearer token containing dots",
+      "body": "Regex in src/middleware/auth.ts assumes hex tokens and fails on standard JWT periods."
+    },
+    "repo_vocab": [
+      {"term": "src/middleware/auth.ts", "type": "path", "path": "src/middleware/auth.ts"},
+      {"term": "auth.ts", "type": "filename", "path": "src/middleware/auth.ts"},
+      {"term": "VerifyAuthToken", "type": "symbol", "path": "src/middleware/auth.ts"},
+      {"term": "src/middleware/cors.ts", "type": "path", "path": "src/middleware/cors.ts"}
+    ],
+    "files": ["src/middleware/auth.ts"]
+  },
+  {
+    "id": 18,
+    "repo": "python/reports",
+    "issue": {
+      "id": 118,
+      "title": "ExportToCSV crashes on null timestamp fields",
+      "body": "Calling ExportToCSV in services/exporter.py with None timestamp raises AttributeError."
+    },
+    "repo_vocab": [
+      {"term": "services/exporter.py", "type": "path", "path": "services/exporter.py"},
+      {"term": "exporter.py", "type": "filename", "path": "services/exporter.py"},
+      {"term": "ExportToCSV", "type": "symbol", "path": "services/exporter.py"},
+      {"term": "services/importer.py", "type": "path", "path": "services/importer.py"}
+    ],
+    "files": ["services/exporter.py"]
+  },
+  {
+    "id": 19,
+    "repo": "typescript/forms",
+    "issue": {
+      "id": 119,
+      "title": "LoginForm schema rejects valid email addresses with plus signs",
+      "body": "Validation rule in components/forms/LoginForm.tsx does not accept user+tag@domain.com."
+    },
+    "repo_vocab": [
+      {"term": "components/forms/LoginForm.tsx", "type": "path", "path": "components/forms/LoginForm.tsx"},
+      {"term": "LoginForm.tsx", "type": "filename", "path": "components/forms/LoginForm.tsx"},
+      {"term": "LoginForm", "type": "symbol", "path": "components/forms/LoginForm.tsx"},
+      {"term": "components/forms/RegisterForm.tsx", "type": "path", "path": "components/forms/RegisterForm.tsx"}
+    ],
+    "files": ["components/forms/LoginForm.tsx"]
+  },
+  {
+    "id": 20,
+    "repo": "golang/config",
+    "issue": {
+      "id": 120,
+      "title": "LoadConfig fails to parse YAML environment overrides",
+      "body": "Env variable expansion in pkg/config/loader.go breaks on escaped characters."
+    },
+    "repo_vocab": [
+      {"term": "pkg/config/loader.go", "type": "path", "path": "pkg/config/loader.go"},
+      {"term": "loader.go", "type": "filename", "path": "pkg/config/loader.go"},
+      {"term": "LoadConfig", "type": "symbol", "path": "pkg/config/loader.go"},
+      {"term": "pkg/config/types.go", "type": "path", "path": "pkg/config/types.go"}
+    ],
+    "files": ["pkg/config/loader.go"]
+  },
+  {
+    "id": 21,
+    "repo": "python/worker",
+    "issue": {
+      "id": 121,
+      "title": "send_welcome_email celery task retry count exceeded",
+      "body": "SMTP connection error in tasks/email_tasks.py triggers infinite retry cycle."
+    },
+    "repo_vocab": [
+      {"term": "tasks/email_tasks.py", "type": "path", "path": "tasks/email_tasks.py"},
+      {"term": "email_tasks.py", "type": "filename", "path": "tasks/email_tasks.py"},
+      {"term": "send_welcome_email", "type": "symbol", "path": "tasks/email_tasks.py"},
+      {"term": "tasks/cleanup_tasks.py", "type": "path", "path": "tasks/cleanup_tasks.py"}
+    ],
+    "files": ["tasks/email_tasks.py"]
+  },
+  {
+    "id": 22,
+    "repo": "typescript/network",
+    "issue": {
+      "id": 122,
+      "title": "WebSocketClient drops connection and fails to backoff",
+      "body": "Reconnection attempts in src/network/websocket.ts fire simultaneously instead of exponential delay."
+    },
+    "repo_vocab": [
+      {"term": "src/network/websocket.ts", "type": "path", "path": "src/network/websocket.ts"},
+      {"term": "websocket.ts", "type": "filename", "path": "src/network/websocket.ts"},
+      {"term": "WebSocketClient", "type": "symbol", "path": "src/network/websocket.ts"},
+      {"term": "src/network/http.ts", "type": "path", "path": "src/network/http.ts"}
+    ],
+    "files": ["src/network/websocket.ts"]
+  },
+  {
+    "id": 23,
+    "repo": "python/models",
+    "issue": {
+      "id": 123,
+      "title": "UserAccount foreign key constraint violation on delete cascade",
+      "body": "Deleting organization in models/account.py does not cascade properly to user memberships."
+    },
+    "repo_vocab": [
+      {"term": "models/account.py", "type": "path", "path": "models/account.py"},
+      {"term": "account.py", "type": "filename", "path": "models/account.py"},
+      {"term": "UserAccount", "type": "symbol", "path": "models/account.py"},
+      {"term": "models/organization.py", "type": "path", "path": "models/organization.py"}
+    ],
+    "files": ["models/account.py"]
+  },
+  {
+    "id": 24,
+    "repo": "golang/server",
+    "issue": {
+      "id": 124,
+      "title": "HealthCheckHandler returns unhealthy when Redis replica is lagging",
+      "body": "Checking cmd/server/health.go reveals slave replication lag marks whole server down."
+    },
+    "repo_vocab": [
+      {"term": "cmd/server/health.go", "type": "path", "path": "cmd/server/health.go"},
+      {"term": "health.go", "type": "filename", "path": "cmd/server/health.go"},
+      {"term": "HealthCheckHandler", "type": "symbol", "path": "cmd/server/health.go"},
+      {"term": "cmd/server/main.go", "type": "path", "path": "cmd/server/main.go"}
+    ],
+    "files": ["cmd/server/health.go"]
+  },
+  {
+    "id": 25,
+    "repo": "typescript/client",
+    "issue": {
+      "id": 125,
+      "title": "ApiClient.fetchJson throws non-descriptive error on 502 Bad Gateway",
+      "body": "Empty response body causes JSON.parse error in src/api/client.ts."
+    },
+    "repo_vocab": [
+      {"term": "src/api/client.ts", "type": "path", "path": "src/api/client.ts"},
+      {"term": "client.ts", "type": "filename", "path": "src/api/client.ts"},
+      {"term": "ApiClient", "type": "symbol", "path": "src/api/client.ts"},
+      {"term": "fetchJson", "type": "symbol", "path": "src/api/client.ts"},
+      {"term": "src/api/types.ts", "type": "path", "path": "src/api/types.ts"}
+    ],
+    "files": ["src/api/client.ts"]
+  },
+  {
+    "id": 26,
+    "repo": "python/crypto",
+    "issue": {
+      "id": 126,
+      "title": "verify_argon2_password fails with invalid salt size",
+      "body": "Hashing routine in utils/crypto.py rejects salts shorter than 16 bytes."
+    },
+    "repo_vocab": [
+      {"term": "utils/crypto.py", "type": "path", "path": "utils/crypto.py"},
+      {"term": "crypto.py", "type": "filename", "path": "utils/crypto.py"},
+      {"term": "verify_argon2_password", "type": "symbol", "path": "utils/crypto.py"},
+      {"term": "utils/hashing.py", "type": "path", "path": "utils/hashing.py"}
+    ],
+    "files": ["utils/crypto.py"]
+  },
+  {
+    "id": 27,
+    "repo": "typescript/selectors",
+    "issue": {
+      "id": 127,
+      "title": "selectFilteredIssues recalculates on every render",
+      "body": "Reselect memoization broken in src/selectors/issues.ts due to new object reference in filter argument."
+    },
+    "repo_vocab": [
+      {"term": "src/selectors/issues.ts", "type": "path", "path": "src/selectors/issues.ts"},
+      {"term": "issues.ts", "type": "filename", "path": "src/selectors/issues.ts"},
+      {"term": "selectFilteredIssues", "type": "symbol", "path": "src/selectors/issues.ts"},
+      {"term": "src/selectors/repos.ts", "type": "path", "path": "src/selectors/repos.ts"}
+    ],
+    "files": ["src/selectors/issues.ts"]
+  },
+  {
+    "id": 28,
+    "repo": "golang/limiter",
+    "issue": {
+      "id": 128,
+      "title": "TokenBucket rate limiter allows burst exceeding capacity",
+      "body": "Refill calculation in pkg/limiter/bucket.go overflows when time delta is large."
+    },
+    "repo_vocab": [
+      {"term": "pkg/limiter/bucket.go", "type": "path", "path": "pkg/limiter/bucket.go"},
+      {"term": "bucket.go", "type": "filename", "path": "pkg/limiter/bucket.go"},
+      {"term": "TokenBucket", "type": "symbol", "path": "pkg/limiter/bucket.go"},
+      {"term": "pkg/limiter/sliding.go", "type": "path", "path": "pkg/limiter/sliding.go"}
+    ],
+    "files": ["pkg/limiter/bucket.go"]
+  },
+  {
+    "id": 29,
+    "repo": "python/utils",
+    "issue": {
+      "id": 129,
+      "title": "Formatting error in string helpers inside date utils",
+      "body": "Incorrect timezone offset formatting in src/utils/date_utils.py during leap year."
+    },
+    "repo_vocab": [
+      {"term": "src/utils/date_utils.py", "type": "path", "path": "src/utils/date_utils.py"},
+      {"term": "date_utils.py", "type": "filename", "path": "src/utils/date_utils.py"},
+      {"term": "src/utils/string_utils.py", "type": "path", "path": "src/utils/string_utils.py"},
+      {"term": "string_utils.py", "type": "filename", "path": "src/utils/string_utils.py"}
+    ],
+    "files": ["src/utils/date_utils.py"]
+  },
+  {
+    "id": 30,
+    "repo": "python/pdf",
+    "issue": {
+      "id": 130,
+      "title": "generate_invoice_pdf missing header image when path is relative",
+      "body": "Relative logo path resolution in services/pdf_generator.py fails when executing from different working directory."
+    },
+    "repo_vocab": [
+      {"term": "services/pdf_generator.py", "type": "path", "path": "services/pdf_generator.py"},
+      {"term": "pdf_generator.py", "type": "filename", "path": "services/pdf_generator.py"},
+      {"term": "generate_invoice_pdf", "type": "symbol", "path": "services/pdf_generator.py"},
+      {"term": "services/html_generator.py", "type": "path", "path": "services/html_generator.py"}
+    ],
+    "files": ["services/pdf_generator.py"]
+  },
+  {
+    "id": 31,
+    "repo": "negative/spam",
+    "issue": {
+      "id": 131,
+      "title": "Buy cheap watches online discount sale",
+      "body": "Visit our online shopping store for incredible discounts and deals http://spam.example.com"
+    },
+    "repo_vocab": [
+      {"term": "src/auth.py", "type": "path", "path": "src/auth.py"},
+      {"term": "src/db.py", "type": "path", "path": "src/db.py"}
+    ],
+    "files": []
+  },
+  {
+    "id": 32,
+    "repo": "negative/vague",
+    "issue": {
+      "id": 132,
+      "title": "it doesn't work please fix",
+      "body": "The app stopped working suddenly after I clicked a button."
+    },
+    "repo_vocab": [
+      {"term": "src/auth.py", "type": "path", "path": "src/auth.py"},
+      {"term": "src/db.py", "type": "path", "path": "src/db.py"}
+    ],
+    "files": []
+  }
+]

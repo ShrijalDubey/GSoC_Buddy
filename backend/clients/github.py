@@ -116,17 +116,30 @@ class GitHubClient:
                 
         raise GitHubClientError(f"Path {path} is not a file or could not be decoded.")
 
-    def list_issues(self, owner: str, repo: str) -> List[Dict[str, Any]]:
-        """Lists open issues for a repository."""
-        # Fetching first page (up to 100).
-        # We can implement pagination if needed, but for MVP 100 issues is plenty.
-        params = {
-            "state": "open",
-            "per_page": 100,
-            "sort": "updated",
-            "direction": "desc"
-        }
-        return self._request("GET", f"repos/{owner}/{repo}/issues", params=params)
+    def list_issues(self, owner: str, repo: str, max_issues: int = 300) -> List[Dict[str, Any]]:
+        """Lists open issues for a repository with pagination up to max_issues."""
+        all_issues: List[Dict[str, Any]] = []
+        page = 1
+        per_page = 100
+
+        while len(all_issues) < max_issues:
+            params = {
+                "state": "open",
+                "per_page": per_page,
+                "page": page,
+                "sort": "updated",
+                "direction": "desc",
+            }
+            batch = self._request("GET", f"repos/{owner}/{repo}/issues", params=params)
+            if not isinstance(batch, list) or not batch:
+                break
+
+            all_issues.extend(batch)
+            if len(batch) < per_page:
+                break
+            page += 1
+
+        return all_issues[:max_issues]
 
     def search_repositories(self, query: str) -> Dict[str, Any]:
         """Searches repositories matching a query."""

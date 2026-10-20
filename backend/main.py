@@ -72,6 +72,9 @@ class MappingFeedbackRequest(BaseModel):
     file_path: str
     feedback_type: str  # "up" or "down"
 
+class IssueDifficultyFeedbackRequest(BaseModel):
+    suggested_level: str  # "easy", "medium", "hard", "easier", "harder"
+
 class ExplainIssueRequest(BaseModel):
     repo_id: Optional[int] = None
 
@@ -645,6 +648,33 @@ def submit_mapping_feedback_endpoint(issue_id: int, payload: MappingFeedbackRequ
 
     logger.info(f"Mapping feedback recorded: issue={issue_id}, file={payload.file_path}, type={payload.feedback_type}")
     return {"status": "ok", "issue_id": issue_id, "file_path": payload.file_path, "feedback_type": payload.feedback_type}
+
+
+@app.post("/api/issues/{issue_id}/difficulty-feedback")
+def submit_difficulty_feedback_endpoint(issue_id: int, payload: IssueDifficultyFeedbackRequest, request: Request):
+    """
+    Stores user feedback on whether an issue difficulty was accurate, easier, or harder.
+    Persisted in issue_difficulty_feedback for calibration (Section 5.5).
+    """
+    valid_levels = ("easy", "medium", "hard", "easier", "harder")
+    if payload.suggested_level not in valid_levels:
+        raise HTTPException(status_code=400, detail=f"suggested_level must be one of {valid_levels}")
+
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc).isoformat()
+    user_id = get_session_user_id(request)
+
+    with get_db_connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO issue_difficulty_feedback (issue_id, user_id, suggested_level, created_at)
+            VALUES (?, ?, ?, ?)
+            """,
+            (issue_id, user_id, payload.suggested_level, now)
+        )
+
+    logger.info(f"Difficulty feedback recorded: issue={issue_id}, level={payload.suggested_level}")
+    return {"status": "ok", "issue_id": issue_id, "suggested_level": payload.suggested_level}
 
 
 # ── Phase 6: Contributor workflow endpoints ───────────────────────────────────

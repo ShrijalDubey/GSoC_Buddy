@@ -81,7 +81,13 @@ class DBIssue(Base):
     updated_at = Column(String(50), nullable=True)
     assignees = Column(Text, nullable=True)  # JSON string
     is_stale = Column(Integer, default=0)
-    difficulty = Column(String(50), default='easy')
+    difficulty = Column(String(50), default='medium')
+    difficulty_score = Column(Float, nullable=True)
+    difficulty_reasons = Column(Text, nullable=True)  # JSON string
+    difficulty_confidence = Column(Float, nullable=True)
+    difficulty_version = Column(Integer, default=2)
+    reactions = Column(Integer, default=0)
+    author_association = Column(String(32), nullable=True)
     first_pr_confidence = Column(Float, default=0.0)
     explanation = Column(Text, nullable=True)
     
@@ -170,6 +176,17 @@ class DBIssueClaim(Base):
     __table_args__ = (
         PrimaryKeyConstraint('issue_id', 'user_id'),
     )
+
+
+class DBIssueDifficultyFeedback(Base):
+    """Stores user feedback on issue difficulty rating."""
+    __tablename__ = 'issue_difficulty_feedback'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    issue_id = Column(BigInteger, nullable=False)
+    user_id = Column(BigInteger, ForeignKey('users.id', ondelete='SET NULL'), nullable=True)
+    suggested_level = Column(String(20), nullable=False)
+    created_at = Column(String(50), nullable=False)
 
 
 # ── SQLite Compatibility Wrappers for PostgreSQL ──

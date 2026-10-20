@@ -68,6 +68,23 @@
   transition: all 0.15s;
 }
 .thumb-btn:hover { border-color: var(--green-300); color: var(--accent-dark); background: var(--bg-tint); }
+.thumb-btn.active {
+  background: var(--accent-light);
+  border-color: var(--accent-dark);
+  color: var(--accent-dark);
+  font-weight: 700;
+}
+
+.fmc-tier-pill {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  padding: 1px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
 
 .ai-block {
   background: var(--bg-tint);

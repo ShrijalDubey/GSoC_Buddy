@@ -19,6 +19,30 @@ export default function DetailTab({ selectedIssue, graph, busy, onExplain, onFee
   const [branchInfo, setBranchInfo] = useState(null);
   const [copied, setCopied] = useState(null); // 'branch' | 'commit' | 'clone'
   const [claimBusy, setClaimBusy] = useState(false);
+  const [diffFeedback, setDiffFeedback] = useState(null);
+  const [feedbackBusy, setFeedbackBusy] = useState(false);
+
+  // Reset difficulty feedback when issue changes
+  useEffect(() => {
+    setDiffFeedback(null);
+  }, [selectedIssue?.id]);
+
+  const handleDiffFeedback = async (level) => {
+    if (!selectedIssue || feedbackBusy) return;
+    setFeedbackBusy(true);
+    try {
+      await fetch(`/api/issues/${selectedIssue.id}/difficulty-feedback`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ suggested_level: level }),
+      });
+      setDiffFeedback(level);
+    } catch (e) {
+      // ignore
+    } finally {
+      setFeedbackBusy(false);
+    }
+  };
 
   // Fetch branch name suggestion when issue changes
   useEffect(() => {
@@ -86,9 +110,56 @@ export default function DetailTab({ selectedIssue, graph, busy, onExplain, onFee
         <div className="ibh-title">{selectedIssue.title}</div>
         <div className="badge-row">
           <span className={`badge badge-${selectedIssue.difficulty}`}>{selectedIssue.difficulty}</span>
+          {selectedIssue.difficulty_score !== undefined && selectedIssue.difficulty_score !== null && (
+            <span className="badge badge-score" title="Computed difficulty score">
+              Score {selectedIssue.difficulty_score}
+            </span>
+          )}
           <span className="badge badge-green">{conf}% fit</span>
           {selectedIssue.is_stale && <span className="badge badge-amber">available</span>}
+          {selectedIssue.difficulty_confidence !== undefined && selectedIssue.difficulty_confidence !== null && selectedIssue.difficulty_confidence < 0.6 && (
+            <span className="badge badge-uncertain" title="Low difficulty classification confidence">~uncertain</span>
+          )}
         </div>
+
+        {selectedIssue.difficulty_reasons?.length > 0 && (
+          <div className="difficulty-factors-card">
+            <div className="diff-factors-hdr">Difficulty Factors</div>
+            <div className="diff-factors-pills">
+              {selectedIssue.difficulty_reasons.map((r, i) => (
+                <span key={i} className="diff-factor-pill">{r}</span>
+              ))}
+            </div>
+            <div className="diff-feedback-actions">
+              <span className="diff-feedback-label">Felt:</span>
+              <button
+                className={`diff-fb-btn ${diffFeedback === 'easier' ? 'active' : ''}`}
+                onClick={() => handleDiffFeedback('easier')}
+                disabled={feedbackBusy}
+                title="Mark this issue as easier than labeled"
+              >
+                Easier
+              </button>
+              <button
+                className={`diff-fb-btn ${diffFeedback === 'about_right' ? 'active' : ''}`}
+                onClick={() => handleDiffFeedback('medium')}
+                disabled={feedbackBusy}
+                title="Mark difficulty as accurate"
+              >
+                Accurate
+              </button>
+              <button
+                className={`diff-fb-btn ${diffFeedback === 'harder' ? 'active' : ''}`}
+                onClick={() => handleDiffFeedback('harder')}
+                disabled={feedbackBusy}
+                title="Mark this issue as harder than labeled"
+              >
+                Harder
+              </button>
+              {diffFeedback && <span className="diff-fb-thanks">✓ Recorded</span>}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Meta Information Cards */}
@@ -280,6 +351,7 @@ export default function DetailTab({ selectedIssue, graph, busy, onExplain, onFee
               const c = Math.round(m.confidence * 100);
               const fname = m.file_path.split("/").pop();
               const fdir = m.file_path.substring(0, m.file_path.lastIndexOf("/") + 1);
+              const tier = c >= 85 ? "Strong match" : c >= 65 ? "Likely match" : "Possible match";
               return (
                 <div key={m.file_path} className="fmc">
                   <div className="fmc-top">
@@ -287,19 +359,30 @@ export default function DetailTab({ selectedIssue, graph, busy, onExplain, onFee
                       <div className="fmc-path">{fname}</div>
                       {fdir && <div className="fmc-dir">{fdir}</div>}
                     </div>
-                    <span className="fmc-conf">{c}%</span>
+                    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                      <span className="fmc-tier-pill">{tier}</span>
+                      <span className="fmc-conf">{c}%</span>
+                    </div>
                   </div>
-                  <div className="fmc-reason">Matched term: <strong>{m.matched_term}</strong></div>
+                  <div className="fmc-reason">Evidence: <strong>{m.matched_term}</strong></div>
                   <div className="fmc-bar"><div className="fmc-fill" style={{ width: `${c}%` }} /></div>
                   <div className="fmc-actions">
                     <button className="focus-btn" onClick={() => onFocusFile(m.file_path)}>
                       <MapPin size={10} /> Locate on map
                     </button>
                     <div className="thumb-row">
-                      <button className="thumb-btn" title="Good mapping" onClick={() => onFeedback(selectedIssue, m.file_path, "up")}>
+                      <button
+                        className={`thumb-btn ${m.user_feedback === 'up' ? 'active' : ''}`}
+                        title="Good mapping"
+                        onClick={() => onFeedback(selectedIssue, m.file_path, "up")}
+                      >
                         <ThumbsUp size={10} />
                       </button>
-                      <button className="thumb-btn" title="Bad mapping" onClick={() => onFeedback(selectedIssue, m.file_path, "down")}>
+                      <button
+                        className={`thumb-btn ${m.user_feedback === 'down' ? 'active' : ''}`}
+                        title="Bad mapping"
+                        onClick={() => onFeedback(selectedIssue, m.file_path, "down")}
+                      >
                         <ThumbsDown size={10} />
                       </button>
                     </div>
@@ -309,7 +392,7 @@ export default function DetailTab({ selectedIssue, graph, busy, onExplain, onFee
             })}
           </div>
         ) : (
-          <div className="empty-state">No file mappings found.</div>
+          <div className="empty-state">No confident file matches found for this issue (threshold ≥ 45%).</div>
         )}
       </div>
     </div>

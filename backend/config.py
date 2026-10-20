@@ -26,7 +26,7 @@ class Settings(BaseSettings):
         validation_alias="ALLOWED_ORIGINS"
     )
     max_repo_files: int = Field(default=2000, validation_alias="MAX_REPO_FILES")
-    max_content_files: int = Field(default=60, validation_alias="MAX_CONTENT_FILES")
+    max_content_files: int = Field(default=150, validation_alias="MAX_CONTENT_FILES")
     max_file_content_bytes: int = Field(default=60000, validation_alias="MAX_FILE_CONTENT_BYTES")
     database_url: str = Field(default="postgresql://postgres:postgres@localhost:5432/atlo", validation_alias="DATABASE_URL")
     github_client_id: str = Field(default="", validation_alias="GITHUB_CLIENT_ID")

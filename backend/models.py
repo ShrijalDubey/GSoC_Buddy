@@ -24,7 +24,12 @@ class Issue(BaseModel):
     updated_at: str
     assignees: List[str] = Field(default_factory=list)
     is_stale: bool = False
-    difficulty: Literal["easy", "medium", "hard"] = "easy"
+    difficulty: Literal["easy", "medium", "hard"] = "medium"
+    difficulty_score: Optional[float] = None
+    difficulty_reasons: List[str] = Field(default_factory=list)
+    difficulty_confidence: Optional[float] = None
+    reactions: int = 0
+    author_association: Optional[str] = None
     first_pr_confidence: float = 0.0
 
 class Mapping(BaseModel):
@@ -51,3 +56,6 @@ class MappingFeedback(BaseModel):
     issue_id: int
     file_path: str
     feedback_type: Literal["up", "down"]
+
+class IssueDifficultyFeedbackRequest(BaseModel):
+    suggested_level: Literal["easy", "medium", "hard", "easier", "harder"]

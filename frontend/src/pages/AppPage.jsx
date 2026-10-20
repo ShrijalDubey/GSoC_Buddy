@@ -102,7 +102,13 @@ export default function AppPage() {
 
   const filtered = useMemo(() => {
     const list = issues.filter((iss) => {
-      if (diff !== "all" && iss.difficulty !== diff) return false;
+      if (diff !== "all") {
+        if (diff === "unclear") {
+          if ((iss.body || "").trim().length >= 150) return false;
+        } else if (iss.difficulty !== diff) {
+          return false;
+        }
+      }
       if (groupFilter && (iss.group || "open") !== groupFilter) return false;
       if (labelF && !iss.labels?.some((l) => l.toLowerCase().includes(labelF.toLowerCase()))) return false;
       if (!q) return true;

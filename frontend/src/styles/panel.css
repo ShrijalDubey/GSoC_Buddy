@@ -170,6 +170,86 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
 .badge-blue { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
 .badge-green { background: var(--accent-light); color: var(--accent-dark); border-color: var(--green-200); }
 .badge-amber { background: #fffbeb; color: #92400e; border-color: #fde68a; }
+.badge-score { background: var(--bg-surface); color: var(--text-secondary); border-color: var(--border); }
+.badge-uncertain { background: #f5f3ff; color: #7c3aed; border-color: #ddd6fe; font-size: 9.5px; }
+
+.difficulty-factors-card {
+  margin-top: 10px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+}
+
+.diff-factors-hdr {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.diff-factors-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+
+.diff-factor-pill {
+  font-size: 11px;
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 2px 7px;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.diff-feedback-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border);
+}
+
+.diff-feedback-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.diff-fb-btn {
+  font-size: 10.5px;
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 2px 8px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.diff-fb-btn:hover:not(:disabled) {
+  border-color: var(--green-400);
+  color: var(--text-primary);
+}
+
+.diff-fb-btn.active {
+  background: var(--accent-light);
+  color: var(--accent-dark);
+  border-color: var(--accent-dark);
+  font-weight: 600;
+}
+
+.diff-fb-thanks {
+  font-size: 10.5px;
+  color: var(--accent-dark);
+  font-weight: 500;
+  margin-left: 4px;
+}
 
 .section-header {
   font-size: 10px;

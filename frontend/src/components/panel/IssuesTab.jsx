@@ -56,6 +56,7 @@ export default function IssuesTab({
             <option value="easy">Easy</option>
             <option value="medium">Medium</option>
             <option value="hard">Hard</option>
+            <option value="unclear">Unclear description</option>
           </select>
         </div>
 
@@ -111,7 +112,15 @@ export default function IssuesTab({
               <div className="ic-top">
                 <span className="ic-num">#{iss.number}</span>
                 <div className="ic-badges">
-                  <span className={`badge badge-${iss.difficulty}`}>{iss.difficulty}</span>
+                  <span
+                    className={`badge badge-${iss.difficulty}`}
+                    title={iss.difficulty_reasons?.length ? `Difficulty factors:\n• ${iss.difficulty_reasons.join('\n• ')}` : iss.difficulty}
+                  >
+                    {iss.difficulty}
+                  </span>
+                  {iss.difficulty_confidence !== undefined && iss.difficulty_confidence !== null && iss.difficulty_confidence < 0.6 && (
+                    <span className="badge badge-uncertain" title="Low difficulty classification confidence">~uncertain</span>
+                  )}
                   {group !== "open" && (
                     <span className={`badge-group ${gMeta.cls}`}>{gMeta.emoji} {gMeta.label}</span>
                   )}

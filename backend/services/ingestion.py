@@ -7,7 +7,7 @@ from backend.db import get_db_connection
 from backend.clients.github import GitHubClient
 from backend.security.validation import parse_github_url
 from backend.models import Repository, RepoHealth
-from backend.services.difficulty import score_issue
+from backend.services.difficulty import score_issue, score_issue_v2
 
 logger = logging.getLogger("meridian.ingestion")
 
@@ -122,7 +122,8 @@ def content_fetch_priority(file_item: Dict[str, Any]) -> tuple:
     else:
         bucket = 3
 
-    return (bucket, size, path.count("/"), path)
+    # Prioritize shallow/core files over deep or arbitrarily small ones
+    return (bucket, path.count("/"), path)
 
 def get_cached_repository(owner: str, repo: str) -> Optional[Dict[str, Any]]:
     """Fetches a repository metadata from database cache if exists."""
@@ -295,20 +296,32 @@ def ingest_issues(conn, repo_id: int, owner: str, repo: str):
         created_at = issue.get("created_at")
         updated_at = issue.get("updated_at")
         assignees = [a["login"] for a in issue.get("assignees", []) if "login" in a]
+        reactions_raw = issue.get("reactions")
+        reactions_count = reactions_raw.get("total_count", 0) if isinstance(reactions_raw, dict) else 0
+        author_association = issue.get("author_association")
         
-        # Classify issue difficulty using the difficulty service rules
-        difficulty = score_issue(labels, body, comment_count, created_at)
+        # Stage 1: Initial text-based difficulty classification
+        diff_res = score_issue_v2(
+            labels=labels,
+            title=title,
+            body=body,
+            comment_count=comment_count,
+        )
         
         cursor.execute(
             """
             INSERT INTO issues (
                 repo_id, id, number, title, body, labels, comment_count,
-                created_at, updated_at, assignees, is_stale, difficulty, first_pr_confidence
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 0.0)
+                created_at, updated_at, assignees, is_stale, difficulty, first_pr_confidence,
+                difficulty_score, difficulty_reasons, difficulty_confidence, difficulty_version,
+                reactions, author_association
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 0.0, ?, ?, ?, 2, ?, ?)
             """,
             (
                 repo_id, issue_id, number, title, body, json.dumps(labels), comment_count,
-                created_at, updated_at, json.dumps(assignees), difficulty
+                created_at, updated_at, json.dumps(assignees), diff_res.level,
+                diff_res.score, json.dumps(diff_res.reasons), diff_res.confidence,
+                reactions_count, author_association
             )
         )
         issue_count += 1

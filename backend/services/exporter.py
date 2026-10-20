@@ -46,7 +46,8 @@ def _load_graph(repo_id: int, allowed_paths: Optional[set[str]] = None) -> Dict[
 def _load_issues(repo_id: int, issue_id: Optional[int]) -> List[Dict[str, Any]]:
     query = """
         SELECT id, number, title, body, labels, comment_count, created_at, updated_at,
-               assignees, is_stale, difficulty, first_pr_confidence
+               assignees, is_stale, difficulty, first_pr_confidence,
+               difficulty_score, difficulty_reasons, difficulty_confidence
         FROM issues WHERE repo_id = ?
     """
     params: list[Any] = [repo_id]
@@ -165,17 +166,27 @@ def render_export_markdown(payload: Dict[str, Any]) -> str:
 
     for item in payload["issues"]:
         issue = item["issue"]
-        lines.extend(
-            [
-                f"### #{issue['number']} {escape_text(issue['title'])}",
-                f"Difficulty: {issue['difficulty']} | First PR confidence: {issue['first_pr_confidence']}",
-                f"Blast radius: {escape_text(item['blast_radius'])}",
-                "",
-                delimit_untrusted("issue_body", issue.get("body", ""), limit=2500),
-                "",
-                "Mapped files:",
-            ]
-        )
+        diff_str = f"Difficulty: {issue['difficulty']}"
+        if issue.get("difficulty_score") is not None:
+            diff_str += f" (score: {issue['difficulty_score']})"
+        raw_reasons = issue.get("difficulty_reasons")
+        reasons_list = json.loads(raw_reasons) if isinstance(raw_reasons, str) else (raw_reasons or [])
+        reasons_line = f"Difficulty factors: {', '.join(reasons_list)}" if reasons_list else ""
+
+        entry_lines = [
+            f"### #{issue['number']} {escape_text(issue['title'])}",
+            f"{diff_str} | First PR confidence: {issue['first_pr_confidence']}",
+        ]
+        if reasons_line:
+            entry_lines.append(reasons_line)
+        entry_lines.extend([
+            f"Blast radius: {escape_text(item['blast_radius'])}",
+            "",
+            delimit_untrusted("issue_body", issue.get("body", ""), limit=2500),
+            "",
+            "Mapped files:",
+        ])
+        lines.extend(entry_lines)
         for mapping in item["mapped_files"]:
             lines.append(
                 f"- {escape_text(mapping['file_path'])} "
@@ -261,6 +272,10 @@ def render_export_html(payload: Dict[str, Any]) -> str:
             f"<pre>{body_escaped[:2500]}</pre></div>"
         )
 
+        raw_reasons = issue.get("difficulty_reasons")
+        reasons_list = json.loads(raw_reasons) if isinstance(raw_reasons, str) else (raw_reasons or [])
+        reasons_html = f"<span>Factors: {escape_text(', '.join(reasons_list))}</span>" if reasons_list else ""
+
         issues_html += f"""
         <div class="issue-card">
             <h3>#{issue['number']} {escape_text(issue['title'])}</h3>
@@ -268,6 +283,7 @@ def render_export_html(payload: Dict[str, Any]) -> str:
                 <span class="difficulty difficulty-{issue['difficulty']}">{issue['difficulty'].upper()}</span>
                 <span>Fit Confidence: {issue['first_pr_confidence']:.2f}</span>
                 <span>Blast Radius: {escape_text(item['blast_radius'])}</span>
+                {reasons_html}
             </div>
             {body_html}
             <h4>Mapped Files</h4>
