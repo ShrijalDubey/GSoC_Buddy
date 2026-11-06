@@ -15,7 +15,7 @@ from typing import List, Dict, Any, Optional
 from backend.db import get_db_connection
 from backend.services.difficulty import score_issue_v2
 
-logger = logging.getLogger("meridian.signals")
+logger = logging.getLogger("gsoc_buddy.signals")
 
 # Staleness threshold: issues claimed but untouched for 60 days are "secretly available"
 STALENESS_THRESHOLD_DAYS = 60

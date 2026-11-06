@@ -12,7 +12,7 @@ import {
   Calendar,
   Award,
 } from "lucide-react";
-import rawOrgsData from "../../data/gsoc_organizations.json";
+import SkeletonLoader from "../ui/SkeletonLoader";
 
 const YEARS = [
   "All",
@@ -63,14 +63,70 @@ const CATEGORIES = [
   "Social and communication",
 ];
 
+let cachedOrgs = null;
+
 export default function OrgsTab({ selectedOrg, onSelectOrg, onInspectRepo, flash }) {
-  const [orgs, setOrgs] = useState(rawOrgsData || []);
-  const [loading, setLoading] = useState(false);
+  const [orgs, setOrgs] = useState(cachedOrgs || []);
+  const [loading, setLoading] = useState(!cachedOrgs);
   const [search, setSearch] = useState("");
   const [selectedYear, setSelectedYear] = useState("All");
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [selectedLang, setSelectedLang] = useState("All");
   const [visibleCount, setVisibleCount] = useState(35);
+
+  // Load organizations on mount (from cache or API)
+  useEffect(() => {
+    if (cachedOrgs && cachedOrgs.length > 0) {
+      if (!selectedOrg && onSelectOrg) {
+        onSelectOrg(cachedOrgs[0]);
+      }
+      return;
+    }
+
+    let isMounted = true;
+    async function fetchOrgs() {
+      setLoading(true);
+      try {
+        const res = await fetch("/api/gsoc/organizations");
+        if (res.ok) {
+          const data = await res.json();
+          if (isMounted && data.organizations && data.organizations.length > 0) {
+            cachedOrgs = data.organizations;
+            setOrgs(data.organizations);
+            if (!selectedOrg && onSelectOrg) {
+              onSelectOrg(data.organizations[0]);
+            }
+            return;
+          }
+        }
+      } catch (e) {
+        console.warn("API load failed, trying public summary data...", e);
+      }
+
+      try {
+        const res2 = await fetch("/data/gsoc_organizations_summary.json");
+        if (res2.ok) {
+          const list = await res2.json();
+          if (isMounted && Array.isArray(list) && list.length > 0) {
+            cachedOrgs = list;
+            setOrgs(list);
+            if (!selectedOrg && onSelectOrg) {
+              onSelectOrg(list[0]);
+            }
+          }
+        }
+      } catch (e) {
+        console.warn("Static fallback failed", e);
+      } finally {
+        if (isMounted) setLoading(false);
+      }
+    }
+
+    fetchOrgs();
+    return () => {
+      isMounted = false;
+    };
+  }, [selectedOrg, onSelectOrg]);
 
   // Reset pagination when any filter changes
   useEffect(() => {
@@ -85,6 +141,7 @@ export default function OrgsTab({ selectedOrg, onSelectOrg, onInspectRepo, flash
       if (res.ok) {
         const data = await res.json();
         if (data.organizations && data.organizations.length > 0) {
+          cachedOrgs = data.organizations;
           setOrgs(data.organizations);
           if (flash) flash(`Refreshed ${data.organizations.length} GSoC organizations`);
         }
@@ -280,7 +337,11 @@ export default function OrgsTab({ selectedOrg, onSelectOrg, onInspectRepo, flash
 
       {/* Organizations List (Master List) */}
       <div className="orgs-list">
-        {visibleOrgs.length > 0 ? (
+        {loading && orgs.length === 0 ? (
+          <div style={{ padding: "8px 4px" }}>
+            <SkeletonLoader type="orgs" />
+          </div>
+        ) : visibleOrgs.length > 0 ? (
           visibleOrgs.map((org) => {
             const isSelected = selectedOrg?.slug === org.slug;
             const initials = (org.name || "Org")

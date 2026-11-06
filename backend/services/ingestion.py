@@ -10,7 +10,7 @@ from backend.security.validation import parse_github_url
 from backend.models import Repository, RepoHealth
 from backend.services.difficulty import score_issue, score_issue_v2
 
-logger = logging.getLogger("meridian.ingestion")
+logger = logging.getLogger("gsoc_buddy.ingestion")
 
 EXCLUDED_PATH_PARTS = {
     ".git",

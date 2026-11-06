@@ -3,9 +3,10 @@ import time
 import hmac
 import hashlib
 import base64
-from fastapi import Request, Response
+from fastapi import Request, Response, HTTPException, Depends
 from backend.config import settings
 
+COOKIE_NAME = "gsoc_buddy_session"
 SESSION_MAX_AGE_SECONDS = 14 * 24 * 60 * 60  # 14 days
 
 
@@ -39,7 +40,7 @@ def set_session_cookie(response: Response, user_id: int):
     is_prod = os.getenv("APP_ENV", "development").lower() == "production"
 
     response.set_cookie(
-        key="session_id",
+        key=COOKIE_NAME,
         value=signed_payload,
         httponly=True,
         samesite="lax",
@@ -50,11 +51,12 @@ def set_session_cookie(response: Response, user_id: int):
 
 
 def clear_session_cookie(response: Response):
+    response.delete_cookie(key=COOKIE_NAME, httponly=True, samesite="lax", path="/")
     response.delete_cookie(key="session_id", httponly=True, samesite="lax", path="/")
 
 
 def get_session_user_id(request: Request) -> int | None:
-    cookie_val = request.cookies.get("session_id")
+    cookie_val = request.cookies.get(COOKIE_NAME) or request.cookies.get("session_id")
     if not cookie_val:
         return None
     unsigned_val = unsign_value(cookie_val, settings.jwt_secret)
@@ -74,3 +76,19 @@ def get_session_user_id(request: Request) -> int | None:
         return int(unsigned_val)
     except (ValueError, TypeError):
         return None
+
+
+def require_auth(request: Request) -> int:
+    """
+    FastAPI dependency that enforces authentication before body validation.
+    Returns the authenticated user_id or raises HTTP 401.
+
+    Usage:
+        @app.post("/api/some/write")
+        def handler(user_id: int = Depends(require_auth), payload: MyModel = ...):
+            ...
+    """
+    user_id = get_session_user_id(request)
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    return user_id

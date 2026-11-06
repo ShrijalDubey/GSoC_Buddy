@@ -13,7 +13,6 @@ import DetailTab from "../components/panel/DetailTab";
 import { useRepoData } from "../hooks/useRepoData";
 import { usePanelResize } from "../hooks/usePanelResize";
 import { Eye, EyeOff, FolderGit2, FileText, GitFork } from "lucide-react";
-import rawOrgsData from "../data/gsoc_organizations.json";
 import "../styles/panel.css";
 import "../styles/issues.css";
 import "../styles/detail.css";
@@ -47,9 +46,7 @@ export default function AppPage() {
   const [rightViewMode, setRightViewMode] = useState("overview");
 
   // Selected GSoC organization for the big right box
-  const [selectedOrg, setSelectedOrg] = useState(
-    rawOrgsData && rawOrgsData.length > 0 ? rawOrgsData[0] : null
-  );
+  const [selectedOrg, setSelectedOrg] = useState(null);
 
   // Graph visibility toggle in the right box
   const [showGraph, setShowGraph] = useState(true);

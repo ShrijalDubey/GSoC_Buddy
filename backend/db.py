@@ -5,10 +5,16 @@ from sqlalchemy import create_engine, text, Column, Integer, BigInteger, String,
 from sqlalchemy.orm import declarative_base, sessionmaker
 from backend.config import settings
 
-logger = logging.getLogger("atlo.db")
+logger = logging.getLogger("gsoc_buddy.db")
 
 # Set up database engine and sessionmaker targeting PostgreSQL
-engine = create_engine(settings.database_url, pool_pre_ping=True)
+engine = create_engine(
+    settings.database_url,
+    pool_pre_ping=True,
+    pool_size=10,
+    max_overflow=20,
+    pool_recycle=1800,
+)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
@@ -197,6 +203,17 @@ class DBIssueDifficultyFeedback(Base):
     created_at = Column(String(50), nullable=False)
 
 
+class DBBeginnerIssueFeedback(Base):
+    """Stores thumbs up/down and 'I solved this' feedback on beginner issue picks (PRD F9)."""
+    __tablename__ = 'beginner_issue_feedback'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    issue_id = Column(BigInteger, nullable=False)
+    user_id = Column(BigInteger, ForeignKey('users.id', ondelete='CASCADE'), nullable=False)
+    action = Column(String(20), nullable=False)  # 'up', 'down', 'solved'
+    created_at = Column(String(50), nullable=False)
+
+
 class DBUserRepoHistory(Base):
     """Tracks repository search and load history for authenticated users."""
     __tablename__ = 'user_repo_history'
@@ -376,20 +393,4 @@ def get_db_connection():
 def init_db():
     """Initializes the database schema by generating the PostgreSQL tables."""
     Base.metadata.create_all(bind=engine)
-    try:
-        with engine.begin() as conn:
-            migration_sqls = [
-                "ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS domains TEXT DEFAULT '[]'",
-                "ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS experience VARCHAR(50) DEFAULT 'beginner'",
-                "ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS goal VARCHAR(50) DEFAULT 'gsoc'",
-                "ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS hours_per_week VARCHAR(50) DEFAULT '5-10'",
-                "ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS timeline VARCHAR(50) DEFAULT '3_months'",
-                "ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS org_size VARCHAR(50) DEFAULT 'any'",
-                "ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS roles TEXT DEFAULT '[\"code\"]'",
-                "ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS onboarding_completed INTEGER DEFAULT 0",
-            ]
-            for sql in migration_sqls:
-                conn.execute(text(sql))
-    except Exception as e:
-        logger.warning(f"user_profiles column migration check: {e}")
     logger.info("PostgreSQL database tables initialized.")

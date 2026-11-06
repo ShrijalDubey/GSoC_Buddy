@@ -3,7 +3,7 @@ import logging
 from typing import Dict, List, Any, Optional
 from backend.config import settings
 
-logger = logging.getLogger("meridian.github_client")
+logger = logging.getLogger("gsoc_buddy.github_client")
 
 class GitHubClientError(Exception):
     pass

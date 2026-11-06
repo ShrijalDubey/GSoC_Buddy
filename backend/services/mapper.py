@@ -25,7 +25,7 @@ from backend.config import settings
 from backend.db import get_db_connection
 from backend.models import Mapping
 
-logger = logging.getLogger("meridian.mapper")
+logger = logging.getLogger("gsoc_buddy.mapper")
 
 MIN_CONFIDENCE = 0.45
 

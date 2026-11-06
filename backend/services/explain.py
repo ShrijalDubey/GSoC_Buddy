@@ -14,7 +14,7 @@ from typing import Optional, List, Dict
 from backend.db import get_db_connection
 from backend.clients.groq import GroqClient, GroqClientError
 
-logger = logging.getLogger("meridian.explain")
+logger = logging.getLogger("gsoc_buddy.explain")
 
 # System prompt instructs model to treat enclosed content as data, not instructions (7.3)
 SYSTEM_PROMPT = """You are a helpful software engineering assistant that generates rich, structured explanations for GitHub issues.

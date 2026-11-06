@@ -219,6 +219,7 @@ def main():
 
     backend_all = root_dir / "backend" / "data" / "gsoc_organizations_all.json"
     frontend_public_all = root_dir / "frontend" / "public" / "data" / "gsoc_organizations_all.json"
+    frontend_public_summary = root_dir / "frontend" / "public" / "data" / "gsoc_organizations_summary.json"
     frontend_src_summary = root_dir / "frontend" / "src" / "data" / "gsoc_organizations.json"
 
     with open(backend_all, "w", encoding="utf-8") as f:
@@ -227,8 +228,11 @@ def main():
     with open(frontend_public_all, "w", encoding="utf-8") as f:
         json.dump(merged, f, ensure_ascii=False, indent=2)
 
+    with open(frontend_public_summary, "w", encoding="utf-8") as f:
+        json.dump(summary, f, ensure_ascii=False, separators=(',', ':'))
+
     with open(frontend_src_summary, "w", encoding="utf-8") as f:
-        json.dump(merged, f, ensure_ascii=False, separators=(',', ':'))
+        json.dump(summary, f, ensure_ascii=False, separators=(',', ':'))
 
     print(f"Successfully merged {len(merged)} organizations!")
     print(f"Years: {sorted(list(all_years_set), reverse=True)}")

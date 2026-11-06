@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from typing import List, Dict, Any, Optional
 from backend.db import get_db_connection
 
-logger = logging.getLogger("atlo.intelligence")
+logger = logging.getLogger("gsoc_buddy.intelligence")
 
 # ── Auto-group constants ──────────────────────────────────────────────────────
 

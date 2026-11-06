@@ -5,7 +5,7 @@ import datetime
 import httpx
 from backend.db import get_db_connection
 
-logger = logging.getLogger("atlo.personalization")
+logger = logging.getLogger("gsoc_buddy.personalization")
 
 def derive_github_profile(user_id: int, access_token: str):
     """

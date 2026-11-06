@@ -11,7 +11,7 @@ import logging
 from dataclasses import dataclass, field
 from typing import List, Dict, Any, Optional
 
-logger = logging.getLogger("meridian.difficulty")
+logger = logging.getLogger("gsoc_buddy.difficulty")
 
 # --- Constants & Thresholds ---
 EASY_T: float = 0.5    # score <= 0.5 -> easy (requires easy label, light label, or easy keywords)

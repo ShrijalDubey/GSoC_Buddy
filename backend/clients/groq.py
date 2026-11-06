@@ -9,7 +9,7 @@ import requests
 from typing import Optional
 from backend.config import settings
 
-logger = logging.getLogger("meridian.groq_client")
+logger = logging.getLogger("gsoc_buddy.groq_client")
 
 GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
 DEFAULT_MODEL = getattr(settings, "groq_model", "openai/gpt-oss-120b")

@@ -12,7 +12,7 @@ from typing import Optional
 from backend.db import get_db_connection
 from backend.clients.groq import GroqClient, GroqClientError
 
-logger = logging.getLogger("meridian.repo_explain")
+logger = logging.getLogger("gsoc_buddy.repo_explain")
 
 SYSTEM_PROMPT = """You are a helpful assistant that briefs a developer on an unfamiliar codebase.
 

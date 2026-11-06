@@ -34,7 +34,7 @@ def test_mock_login_and_auth_me():
     assert login_res.status_code == 200
     user_data = login_res.json()
     assert user_data["login"] == "gsoc-contributor"
-    assert "session_id" in login_res.cookies
+    assert "gsoc_buddy_session" in login_res.cookies
 
     # Verify session persists into /api/auth/me
     me_res = client.get("/api/auth/me")

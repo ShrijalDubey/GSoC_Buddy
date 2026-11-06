@@ -7,7 +7,7 @@ from typing import List, Dict, Any, Set, Tuple, Optional
 from backend.db import get_db_connection
 from backend.models import FileNode, Edge
 
-logger = logging.getLogger("meridian.graph_builder")
+logger = logging.getLogger("gsoc_buddy.graph_builder")
 
 # Regex pattern definitions
 PY_IMPORT_FROM = re.compile(r"^\s*from\s+(\.+[a-zA-Z0-9_.]*|[a-zA-Z0-9_.]+)\s+import\s+", re.MULTILINE)
