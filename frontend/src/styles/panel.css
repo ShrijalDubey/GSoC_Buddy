@@ -265,13 +265,13 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
 }
 
 .history-item-card:hover {
-  border-color: var(--border-yellow);
-  background: var(--gsoc-yellow-tint);
+  border-color: var(--border-strong);
+  background: var(--bg-hover);
 }
 
 .history-item-active {
-  border-color: var(--gsoc-yellow);
-  background: #FFFDF5;
+  border-color: var(--text-primary);
+  background: var(--bg-subtle);
 }
 
 .history-item-main {
@@ -815,13 +815,13 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
 }
 
 .claim-card:hover {
-  border-color: var(--border-yellow);
+  border-color: var(--border-strong);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
 }
 
 .claim-card-current {
-  border-color: var(--gsoc-yellow);
-  background: #FFFAF0;
+  border-color: var(--text-primary);
+  background: var(--bg-subtle);
 }
 
 .cc-header {
@@ -1184,7 +1184,7 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
 }
 
 .org-card:hover {
-  border-color: var(--border-yellow);
+  border-color: var(--border-strong);
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
 }
 
@@ -1552,9 +1552,9 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
 }
 
 .org-list-item.selected {
-  border-color: var(--gsoc-yellow);
-  background: var(--gsoc-yellow-tint);
-  box-shadow: 0 0 0 1px rgba(254, 189, 23, 0.4);
+  border-color: var(--text-primary);
+  background: var(--bg-subtle);
+  box-shadow: 0 0 0 1px var(--text-primary);
 }
 
 .org-item-avatar-wrap {
@@ -2424,19 +2424,19 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
   font-weight: 700;
 }
 
-/* Prominent GitHub Icon Button (Just the icon, no text) */
+/* Original Black & White GitHub Icon Button (No Yellow, No Text, Not Circular) */
 .btn-prominent-github {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: var(--radius-sm);
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  color: var(--text-primary);
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+  background: #24292F;
+  border: 1px solid #1B1F24;
+  color: #FFFFFF;
   text-decoration: none;
-  box-shadow: var(--shadow-xs);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
   transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
   cursor: pointer;
   flex-shrink: 0;
@@ -2444,14 +2444,16 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
 }
 
 .btn-prominent-github:hover {
-  background: #0F172A;
-  border-color: #0F172A;
+  background: #000000;
+  border-color: #000000;
   color: #FFFFFF;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2);
-  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+  transform: translateY(-1.5px);
 }
 
 .btn-prominent-github svg {
+  fill: #FFFFFF;
+  color: #FFFFFF;
   flex-shrink: 0;
 }
 
@@ -2698,16 +2700,15 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
 ============================================================================= */
 
 .btn-proj-link.inspect {
-  background: var(--gsoc-yellow-soft);
-  border: 1px solid var(--gsoc-yellow-border);
-  color: var(--gsoc-yellow-active);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
   cursor: pointer;
 }
 
 .btn-proj-link.inspect:hover {
-  background: var(--gsoc-yellow);
-  color: #0d1117;
-  border-color: var(--gsoc-yellow);
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
 }
 
 .viewport-inner-shell {
@@ -2765,10 +2766,10 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
 
 .view-switch-btn.active {
   background: var(--bg-surface);
-  color: var(--gsoc-yellow-active);
-  font-weight: 600;
+  color: var(--text-primary);
+  font-weight: 700;
   box-shadow: var(--shadow-xs);
-  border: 1px solid var(--gsoc-yellow-border);
+  border: 1px solid var(--border);
 }
 
 .view-switch-btn:disabled {
@@ -2837,7 +2838,7 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
   height: 100%;
   object-fit: contain;
   opacity: 0.12;
-  filter: drop-shadow(0 0 60px rgba(34, 197, 94, 0.35));
+  filter: drop-shadow(0 0 50px rgba(0, 0, 0, 0.07));
 }
 
 .intro-guide-container {
@@ -2883,7 +2884,16 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
 }
 
 .intro-top-cta {
+  display: flex;
+  align-items: center;
+  gap: 14px;
   flex-shrink: 0;
+}
+
+.intro-top-cta .btn-prominent-github {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
 }
 
 .btn-intro-primary {
@@ -2977,59 +2987,126 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
   border-radius: var(--radius-sm);
 }
 
-/* Feature Numbers Grid (4-column grid, not 3-box) */
-.intro-num-features-section {
-  width: 100%;
+/* How to Use GSoC Buddy Card */
+.intro-how-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 24px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  box-shadow: var(--shadow-sm);
 }
 
-.intro-features-num-grid {
+.intro-how-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.intro-how-icon-box {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: #24292F;
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+
+.intro-how-title-wrap {
+  display: flex;
+  flex-direction: column;
+}
+
+.intro-how-title {
+  font-family: 'Outfit', 'Google Sans', sans-serif;
+  font-size: 19px;
+  font-weight: 800;
+  color: var(--text-primary);
+  margin: 0 0 3px 0;
+}
+
+.intro-how-subtitle {
+  font-size: 13.5px;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.intro-how-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 16px;
 }
 
 @media (max-width: 900px) {
-  .intro-features-num-grid {
+  .intro-how-grid {
     grid-template-columns: repeat(2, 1fr);
   }
 }
 
-.intro-num-card {
-  background: var(--bg-card);
+@media (max-width: 580px) {
+  .intro-how-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.intro-how-step {
+  background: var(--bg-subtle);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  padding: 20px 22px;
+  padding: 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   transition: all 0.2s ease;
-  box-shadow: var(--shadow-xs);
 }
 
-.intro-num-card:hover {
+.intro-how-step:hover {
   border-color: var(--border-strong);
-  transform: translateY(-2px);
+  background: var(--bg-card);
   box-shadow: var(--shadow-sm);
+  transform: translateY(-1.5px);
 }
 
-.intro-num-val {
-  font-family: 'Outfit', 'Inter', sans-serif;
-  font-size: 32px;
+.how-step-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.how-step-num-badge {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #24292F;
+  color: #FFFFFF;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
   font-weight: 800;
-  color: #B45309;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
-.intro-num-title {
-  margin-top: 8px;
-  font-size: 15px;
+.how-step-title {
+  font-family: 'Outfit', sans-serif;
+  font-size: 14.5px;
   font-weight: 750;
   color: var(--text-primary);
+  margin: 0;
 }
 
-.intro-num-desc {
-  margin-top: 6px;
-  font-size: 13px;
+.how-step-desc {
+  font-size: 12.5px;
   line-height: 1.55;
   color: var(--text-secondary);
+  margin: 0;
 }
 
 /* Interactive GSoC Graphs Card */
@@ -3504,7 +3581,7 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
 }
 
 .entry-file-card:hover {
-  border-color: var(--border-yellow);
+  border-color: var(--border-strong);
   background: var(--bg-card);
   transform: translateY(-1px);
 }
@@ -3617,7 +3694,7 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
   height: 100%;
   object-fit: contain;
   opacity: 0.10;
-  filter: drop-shadow(0 0 50px rgba(34, 197, 94, 0.35));
+  filter: drop-shadow(0 0 50px rgba(0, 0, 0, 0.07));
 }
 
 .org-detail-empty {

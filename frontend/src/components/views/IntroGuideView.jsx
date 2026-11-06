@@ -6,8 +6,8 @@ import {
   Layers,
   CheckCircle2,
   FolderGit2,
-  ExternalLink,
   Sparkles,
+  Compass,
 } from "lucide-react";
 import GithubIcon from "../ui/GithubIcon";
 import mascotLogo from "../../assets/logo.png";
@@ -26,27 +26,27 @@ const GSOC_YEARLY = [
   { year: "2026", orgs: 183, projects: 1140 },
 ];
 
-// Exactly 4 prominent features with clear descriptions
-const FEATURE_NUMBERS = [
+// Step-by-step workflow guide explaining how to use the site in short
+const HOW_TO_STEPS = [
   {
-    num: "Top 5",
-    title: "Beginner Issue Radar",
-    desc: "Filters assigned, locked, and bot-heavy issues to surface the top 5 high-impact, claimable first PRs.",
+    step: "1",
+    title: "Explore Mentoring Orgs",
+    desc: "Browse 519 organizations across 11 editions (2016–2026). Filter by tech stacks, categories, and past student deliverables.",
   },
   {
-    num: "93.3%",
-    title: "AST File Localization",
-    desc: "BM25-ranked AST indexing pinpoints the exact 3–5 source files and functions needed to resolve each issue.",
+    step: "2",
+    title: "Load Any Repository",
+    desc: "Paste any GitHub repo link or pick a quick-load repo to parse syntax trees and build 2D/3D AST dependency maps.",
   },
   {
-    num: "2D / 3D",
-    title: "Architecture & Dependency Map",
-    desc: "Force-directed graph visualizes module centrality, imports, call chains, and contribution blast radius.",
+    step: "3",
+    title: "Triage Beginner Issues",
+    desc: "Filter live open issues by beginner suitability, claim status, triage confidence, and maintainer merge signals.",
   },
   {
-    num: "519 Orgs",
-    title: "GSoC Mentoring Directory",
-    desc: "11 years (2016–2026) of indexed mentoring orgs, 12,000+ past deliverables, tech stacks, and project ideas.",
+    step: "4",
+    title: "Locate Exact Source Files",
+    desc: "BM25 AST ranking pinpoints the exact 3–5 source files and functions needed to resolve each issue with blast-radius context.",
   },
 ];
 
@@ -150,6 +150,7 @@ export default function IntroGuideView({ onBrowseOrgs, onLoadSample }) {
               <ArrowRight size={15} />
             </button>
 
+            {/* Original Black and White GitHub Icon Button */}
             <a
               href="https://github.com/ShrijalDubey/Atlo"
               target="_blank"
@@ -158,7 +159,7 @@ export default function IntroGuideView({ onBrowseOrgs, onLoadSample }) {
               title="View GSoC Buddy on GitHub"
               aria-label="View GSoC Buddy on GitHub"
             >
-              <GithubIcon size={18} />
+              <GithubIcon size={20} />
             </a>
           </div>
         </header>
@@ -184,20 +185,30 @@ export default function IntroGuideView({ onBrowseOrgs, onLoadSample }) {
           </div>
         </div>
 
-        {/* List ONLY 4 Features with Clear Descriptions */}
-        <section className="intro-num-features-section">
-          <div className="intro-features-num-grid">
-            {FEATURE_NUMBERS.map((feat) => (
-              <div className="intro-num-card" key={feat.title}>
-                <div className="intro-num-val">{feat.num}</div>
-                <div className="intro-num-title">{feat.title}</div>
-                <div className="intro-num-desc">{feat.desc}</div>
+        {/* How to Use GSoC Buddy in Short (Replacing Features Numbers Box) */}
+        <section className="intro-how-card">
+          <div className="intro-how-header">
+            <div className="intro-how-icon-box">
+              <Compass size={22} />
+            </div>
+            <div className="intro-how-title-wrap">
+              <h2 className="intro-how-title">How to Use GSoC Buddy</h2>
+              <p className="intro-how-subtitle">Your step-by-step copilot from organization exploration to opening your first pull request</p>
+            </div>
+          </div>
+
+          <div className="intro-how-grid">
+            {HOW_TO_STEPS.map((s) => (
+              <div className="intro-how-step" key={s.step}>
+                <div className="how-step-num-badge">{s.step}</div>
+                <h3 className="how-step-title">{s.title}</h3>
+                <p className="how-step-desc">{s.desc}</p>
               </div>
             ))}
           </div>
         </section>
 
-        {/* Smooth Area Chart (Replacing Bar Graph) */}
+        {/* Smooth Area Chart (Light Yellow Area Fill) */}
         <section className="intro-chart-card">
           <div className="intro-chart-header">
             <div className="intro-chart-heading-group">
@@ -546,13 +557,13 @@ export default function IntroGuideView({ onBrowseOrgs, onLoadSample }) {
               {(chartMode === "both" || chartMode === "projects") && (
                 <span className="legend-item">
                   <span className="legend-dot" style={{ background: "#FACC15", boxShadow: "0 0 6px #FACC15" }} />
-                  <span>Projects Curve & Fill (12,095 Total Verified)</span>
+                  <span>Projects Curve & Light Yellow Fill (12,095 Total)</span>
                 </span>
               )}
               {(chartMode === "both" || chartMode === "orgs") && (
                 <span className="legend-item">
                   <span className="legend-dot" style={{ background: "#D97706" }} />
-                  <span>Organizations Curve & Fill (519 Total Participating)</span>
+                  <span>Organizations Curve & Fill (519 Total)</span>
                 </span>
               )}
             </div>

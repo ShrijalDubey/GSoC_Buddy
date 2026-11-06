@@ -69,15 +69,15 @@
   transition: background 0.15s;
 }
 .issue-card:hover {
-  background: var(--gsoc-yellow-tint);
-  border-color: var(--border-yellow);
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
 }
 .issue-card.selected {
-  background: #FFFDF5;
-  border-color: var(--gsoc-yellow);
+  background: var(--bg-subtle);
+  border-color: var(--text-primary);
 }
 .issue-card.selected::before {
-  background: var(--gsoc-yellow);
+  background: var(--text-primary);
 }
 
 .ic-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }

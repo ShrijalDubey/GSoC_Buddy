@@ -14,6 +14,7 @@
 
   /* Semantic surfaces — Clean White Backdrop */
   --bg: #FFFFFF;                /* Pure clean white background */
+  --bg-base: #FFFFFF;           /* Base workspace canvas */
   --bg-surface: #FFFFFF;        /* Crisp card surface */
   --bg-subtle: #F8FAFC;         /* Soft light neutral container */
   --bg-card: #FFFFFF;

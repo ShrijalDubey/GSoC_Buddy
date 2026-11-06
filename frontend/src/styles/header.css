@@ -468,32 +468,34 @@
   }
 }
 
-/* Prominent GitHub Button in Header: Just the icon, no text */
+/* Original Black and White GitHub Icon Button in Header */
 .btn-header-github {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 38px;
   height: 38px;
-  border-radius: var(--radius-sm);
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  color: var(--text-primary);
+  border-radius: 6px;
+  background: #24292F;
+  border: 1px solid #1B1F24;
+  color: #FFFFFF;
   text-decoration: none;
-  box-shadow: var(--shadow-xs);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
   transition: all 0.18s ease;
   flex-shrink: 0;
   padding: 0;
 }
 
 .btn-header-github:hover {
-  background: #0F172A;
-  border-color: #0F172A;
+  background: #000000;
+  border-color: #000000;
   color: #FFFFFF;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2);
-  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+  transform: translateY(-1.5px);
 }
 
 .btn-header-github svg {
+  fill: #FFFFFF;
+  color: #FFFFFF;
   flex-shrink: 0;
 }
