@@ -251,18 +251,22 @@ export default function OrgsTab({ selectedOrg, onSelectOrg, onInspectRepo, flash
             title="Refresh organizations data"
             disabled={loading}
           >
-            <RefreshCw size={12} className={loading ? "spin-icon" : ""} />
+            <RefreshCw size={15} className={loading ? "spin-icon" : ""} />
           </button>
         </div>
-        <p className="section-desc">
-          Browse 519 organizations from 2016 to 2026. Select any organization to view details, past projects, and repo ingestion.
-        </p>
+        <div className="orgs-meta-numbers">
+          <span><strong>519</strong> Organizations</span>
+          <span className="dot">·</span>
+          <span><strong>12,095</strong> Projects</span>
+          <span className="dot">·</span>
+          <span><strong>2016–2026</strong></span>
+        </div>
       </div>
 
       {/* Filter and Search Bar */}
       <div className="orgs-toolbar">
         <div className="search-wrap">
-          <Search size={13} />
+          <Search size={16} />
           <input
             type="text"
             value={search}
@@ -406,7 +410,7 @@ export default function OrgsTab({ selectedOrg, onSelectOrg, onInspectRepo, flash
                   <div className="org-item-tags">
                     {org.total_projects > 0 && (
                       <span className="org-item-proj-pill" title="Total completed projects">
-                        <Award size={9} /> {org.total_projects}
+                        <Award size={13} /> {org.total_projects}
                       </span>
                     )}
                     {cats[0] && (
@@ -423,14 +427,14 @@ export default function OrgsTab({ selectedOrg, onSelectOrg, onInspectRepo, flash
                 </div>
 
                 <div className="org-item-arrow">
-                  <ChevronRight size={14} />
+                  <ChevronRight size={17} />
                 </div>
               </div>
             );
           })
         ) : (
           <div className="empty-state">
-            <Building2 size={32} className="empty-state-icon" />
+            <Building2 size={38} className="empty-state-icon" />
             <h4>No organizations match your filters</h4>
             <p>Try switching to another year, language, or resetting your filters.</p>
             <button

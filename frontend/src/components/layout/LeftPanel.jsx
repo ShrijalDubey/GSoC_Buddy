@@ -33,10 +33,10 @@ export default function LeftPanel({
   ...tabProps
 }) {
   const subTabs = [
-    { id: "load", icon: <Folder size={12} />, label: "Load" },
-    { id: "tree", icon: <GitFork size={12} style={{ transform: "rotate(90deg)" }} />, label: "Files" },
-    { id: "issues", icon: <ListTodo size={12} />, label: "Issues" },
-    { id: "health", icon: <Heart size={12} />, label: "Health" },
+    { id: "load", icon: <Folder size={15} />, label: "Load" },
+    { id: "tree", icon: <GitFork size={15} style={{ transform: "rotate(90deg)" }} />, label: "Files" },
+    { id: "issues", icon: <ListTodo size={15} />, label: "Issues" },
+    { id: "health", icon: <Heart size={15} />, label: "Health" },
   ];
 
   return (
@@ -48,7 +48,7 @@ export default function LeftPanel({
           className={`main-panel-tab ${mainTab === "ingest" ? "active" : ""}`}
           onClick={() => setMainTab("ingest")}
         >
-          <GitBranch size={13} />
+          <GitBranch size={16} />
           <span>Ingest Repo</span>
         </button>
         <button
@@ -56,7 +56,7 @@ export default function LeftPanel({
           className={`main-panel-tab ${mainTab === "orgs" ? "active" : ""}`}
           onClick={() => setMainTab("orgs")}
         >
-          <Building2 size={13} />
+          <Building2 size={16} />
           <span>GSoC Orgs</span>
         </button>
       </div>
@@ -83,7 +83,7 @@ export default function LeftPanel({
         onClick={() => setPanelOpen(!panelOpen)}
         title={panelOpen ? "Collapse panel" : "Expand panel"}
       >
-        {panelOpen ? <ChevronLeft size={10} /> : <ChevronRight size={10} />}
+        {panelOpen ? <ChevronLeft size={14} /> : <ChevronRight size={14} />}
       </button>
 
       {/* Resizer handle */}

@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { SafeText } from "../../utils/SafeText";
 import { computeBlastImpactScore, describeBlastRadius } from "../../utils/graph";
+import GithubIcon from "../ui/GithubIcon";
 
 function formatDate(dateStr) {
   if (!dateStr) return "N/A";
@@ -221,8 +222,8 @@ export default function DetailTab({
 
         {/* Open on GitHub */}
         {issueUrl && (
-          <a className="cw-btn cw-btn-ghost" href={issueUrl} target="_blank" rel="noopener noreferrer">
-            <ExternalLink size={13} /> GitHub
+          <a className="btn-prominent-github" href={issueUrl} target="_blank" rel="noopener noreferrer">
+            <GithubIcon size={14} /> <span>Open on GitHub</span> <ExternalLink size={12} />
           </a>
         )}
 

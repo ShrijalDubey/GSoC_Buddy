@@ -637,7 +637,7 @@ export default function AppPage() {
                   onClick={() => handleViewModeChange("overview")}
                   title="View repository overview and ingested codebase metrics"
                 >
-                  <FolderGit2 size={13} />
+                  <FolderGit2 size={16} />
                   <span>Repo Overview</span>
                 </button>
 
@@ -647,7 +647,7 @@ export default function AppPage() {
                   onClick={() => handleViewModeChange("detail")}
                   title={selectedIssue ? `View details for issue #${selectedIssue.number}` : "Select an issue from the left panel"}
                 >
-                  <FileText size={13} />
+                  <FileText size={16} />
                   <span>
                     {selectedIssue ? `Issue #${selectedIssue.number} Details` : "Issue Details"}
                   </span>
@@ -659,7 +659,7 @@ export default function AppPage() {
                   onClick={() => handleViewModeChange("graph")}
                   title="View 2D interactive architecture dependency graph"
                 >
-                  <GitFork size={13} style={{ transform: "rotate(90deg)" }} />
+                  <GitFork size={16} style={{ transform: "rotate(90deg)" }} />
                   <span>Architecture Graph</span>
                 </button>
               </div>
@@ -671,7 +671,7 @@ export default function AppPage() {
                   onClick={handleToggleGraph}
                   title={showGraph ? "Turn off graph visualization" : "Turn on graph visualization"}
                 >
-                  {showGraph ? <Eye size={13} /> : <EyeOff size={13} />}
+                  {showGraph ? <Eye size={16} /> : <EyeOff size={16} />}
                   <span>Graph: {showGraph ? "ON" : "OFF"}</span>
                 </button>
               )}

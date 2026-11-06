@@ -25,7 +25,7 @@ export default function LoadTab({
       <div>
         <div className="load-section-title">Load a Repository</div>
         <p className="load-hint" style={{ marginBottom: 12 }}>
-          Paste any public GitHub repository URL to generate the interactive dependency graph and classified GSoC issue board.
+          Triage open issues and map exact files using BM25 AST localization.
         </p>
         <div className="input-row">
           <input
@@ -40,7 +40,7 @@ export default function LoadTab({
             onClick={onIngest} 
             disabled={busy === "ingest" || !repoUrl.trim()}
           >
-            {busy === "ingest" ? <Loader2 size={13} className="spinning" /> : <ArrowRight size={13} />}
+            {busy === "ingest" ? <Loader2 size={16} className="spinning" /> : <ArrowRight size={16} />}
             <span>Load</span>
           </button>
         </div>
@@ -52,7 +52,7 @@ export default function LoadTab({
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <div className="field-label">Currently loaded repository</div>
             <div className="active-repo-card">
-              <GitBranch size={16} style={{ color: "var(--accent-dark)", flexShrink: 0 }} />
+              <GitBranch size={18} style={{ color: "var(--accent-dark)", flexShrink: 0 }} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="active-repo-name" title={`${activeRepo.owner}/${activeRepo.repo}`}>
                   {activeRepo.owner}/{activeRepo.repo}
@@ -65,9 +65,11 @@ export default function LoadTab({
                 href={`https://github.com/${activeRepo.owner}/${activeRepo.repo}`} 
                 target="_blank" 
                 rel="noreferrer"
-                className="external-repo-link"
-                title="View on GitHub"
+                className="btn-prominent-github"
+                title="View repository on GitHub"
               >
+                <GithubIcon size={15} />
+                <span>GitHub</span>
                 <ExternalLink size={12} />
               </a>
             </div>
@@ -134,7 +136,7 @@ export default function LoadTab({
                         }}
                         title="Remove from history"
                       >
-                        <Trash2 size={12} />
+                        <Trash2 size={15} />
                       </button>
                     </div>
                   </div>

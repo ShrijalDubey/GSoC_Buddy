@@ -1,30 +1,30 @@
 :root {
-  /* ── GSoC Brand Signature Colors (Softened & Calibrated for Eye Comfort) ── */
-  --gsoc-yellow: #EAB308;       /* Soothing, refined warm gold (not blinding neon) */
-  --gsoc-yellow-hover: #D97706;
-  --gsoc-yellow-active: #B45309;
-  --gsoc-yellow-tint: #FEFCE8;  /* Soft warm amber tint for selected cards */
-  --gsoc-yellow-soft: rgba(234, 179, 8, 0.10);
-  --gsoc-yellow-border: rgba(234, 179, 8, 0.28);
-  --gsoc-yellow-glow: rgba(234, 179, 8, 0.18);
+  /* ── GSoC Signature Palette (Refined Light Yellow & Warm Amber) ── */
+  --gsoc-yellow: #FACC15;        /* Radiant, welcoming light yellow */
+  --gsoc-yellow-hover: #EAB308;
+  --gsoc-yellow-active: #CA8A04;
+  --gsoc-yellow-tint: #FEFCE8;   /* Soft, warm light yellow tint */
+  --gsoc-yellow-soft: rgba(250, 204, 21, 0.16);
+  --gsoc-yellow-border: rgba(234, 179, 8, 0.38);
+  --gsoc-yellow-glow: rgba(250, 204, 21, 0.28);
 
   --gsoc-black: #1E293B;        /* Deep, balanced Slate/Charcoal */
   --gsoc-black-hover: #0F172A;
   --gsoc-dark-surface: #242D3D;
 
-  /* Semantic surfaces — Soft neutral off-whites (easy on the eyes) */
-  --bg: #F8F9FA;
+  /* Semantic surfaces — Warm light-yellow ivory ambient */
+  --bg: #FAF9F0;                /* Warm, eye-friendly light yellow tint */
   --bg-surface: #FFFFFF;        /* Crisp card surface */
-  --bg-subtle: #F1F3F5;
+  --bg-subtle: #FDFCE9;         /* Very soft light-yellow container */
   --bg-card: #FFFFFF;
-  --bg-tint: #FDFBF7;           /* Very subtle warm ivory tint */
-  --bg-hover: #EEF0F2;
+  --bg-tint: #FEFCE8;           /* Warm light yellow tint */
+  --bg-hover: #FEF9C3;          /* Light yellow interactive hover */
 
   /* Borders & Dividers */
-  --border: #E2E4E8;
-  --border-strong: #CBD0D8;
-  --border-focus: #D97706;
-  --border-yellow: rgba(234, 179, 8, 0.35);
+  --border: #EDE7CE;            /* Warm divider with golden undertone */
+  --border-strong: #DCD4B6;
+  --border-focus: #EAB308;
+  --border-yellow: rgba(234, 179, 8, 0.45);
 
   /* Text hierarchy (Optimized readability and low eye fatigue) */
   --text-primary: #1E293B;
@@ -35,13 +35,13 @@
   --text-on-dark: #FFFFFF;
 
   /* Accents */
-  --accent: #EAB308;
-  --accent-dark: #D97706;
+  --accent: #FACC15;
+  --accent-dark: #EAB308;
   --accent-darker: #B45309;
-  --accent-light: #FEF3C7;
+  --accent-light: #FEF08A;
   --accent-tint: #FEFCE8;
-  --accent-gradient: linear-gradient(135deg, #F59E0B, #D97706);
-  --accent-gradient-deep: linear-gradient(135deg, #D97706, #92400E);
+  --accent-gradient: linear-gradient(135deg, #FDE047, #FACC15);
+  --accent-gradient-deep: linear-gradient(135deg, #FACC15, #EAB308);
 
   /* Mapping highlights & Graph elements */
   --mapped: #EAB308;
@@ -88,11 +88,11 @@
   --green-900: #78350F;
 
   /* Dimensions & Spacing */
-  --panel-w: 430px;
-  --header-h: 60px;
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
+  --panel-w: 460px;
+  --header-h: 68px;
+  --radius-sm: 7px;
+  --radius-md: 11px;
+  --radius-lg: 15px;
   --radius-pill: 9999px;
 
   /* Shadows */

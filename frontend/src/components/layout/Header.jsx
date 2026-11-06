@@ -9,6 +9,7 @@ import {
   BookmarkCheck,
   User,
   Loader2,
+  ExternalLink,
 } from "lucide-react";
 import GithubIcon from "../ui/GithubIcon";
 import logo from "../../assets/logo.png";
@@ -82,7 +83,7 @@ export default function Header({
             className="header-ingest-pill"
             title="Ingestion running in background. You can explore GSoC orgs and other features while this runs."
           >
-            <Loader2 size={13} className="spinning" />
+            <Loader2 size={16} className="spinning" />
             <span className="ingest-pill-repo">
               {loadingRepoUrl ? loadingRepoUrl.replace(/^https?:\/\/github\.com\//, "") : "Repository"}
             </span>
@@ -115,6 +116,27 @@ export default function Header({
       </div>
 
       <div className="header-actions">
+        {/* Prominent GitHub Button Everywhere */}
+        <a
+          href={
+            activeRepo
+              ? `https://github.com/${activeRepo.owner}/${activeRepo.repo}`
+              : "https://github.com/ShrijalDubey/Atlo"
+          }
+          target="_blank"
+          rel="noopener noreferrer"
+          className="btn-header-github"
+          title={
+            activeRepo
+              ? `Open ${activeRepo.owner}/${activeRepo.repo} repository on GitHub`
+              : "Open GSoC Buddy repository on GitHub"
+          }
+        >
+          <GithubIcon size={16} />
+          <span className="header-gh-label">{activeRepo ? `${activeRepo.repo}` : "GitHub"}</span>
+          <ExternalLink size={12} />
+        </a>
+
         {/* Grouped Export & Share Dropdown */}
         {activeRepo && (
           <div className="export-dropdown" ref={exportRef}>
@@ -123,7 +145,7 @@ export default function Header({
               onClick={() => setExportOpen((prev) => !prev)}
               title="Export repository context or copy shareable link"
             >
-              <Share2 size={13} />
+              <Share2 size={16} />
               <span>Export & Share</span>
               <ChevronDown
                 size={11}
@@ -143,7 +165,7 @@ export default function Header({
                     onExportJson();
                   }}
                 >
-                  <Braces size={13} style={{ color: "var(--text-muted)" }} />
+                  <Braces size={16} style={{ color: "var(--text-muted)" }} />
                   <span>Export JSON Context</span>
                 </button>
                 <button
@@ -153,7 +175,7 @@ export default function Header({
                     onExportHtml();
                   }}
                 >
-                  <FileText size={13} style={{ color: "var(--text-muted)" }} />
+                  <FileText size={16} style={{ color: "var(--text-muted)" }} />
                   <span>Export HTML Report</span>
                 </button>
                 <div
@@ -170,7 +192,7 @@ export default function Header({
                     onShareLink();
                   }}
                 >
-                  <Share2 size={13} style={{ color: "var(--gsoc-yellow-active)" }} />
+                  <Share2 size={16} style={{ color: "var(--gsoc-yellow-active)" }} />
                   <span>Copy Shareable Link</span>
                 </button>
               </div>
@@ -188,7 +210,7 @@ export default function Header({
             >
               <img src={user.avatar_url} className="user-avatar" alt={user.login} />
               <span className="user-name-label">{user.login}</span>
-              <ChevronDown size={11} style={{ color: "var(--text-muted)" }} />
+              <ChevronDown size={14} style={{ color: "var(--text-muted)" }} />
             </div>
 
             {userMenuOpen && (
@@ -206,7 +228,7 @@ export default function Header({
                     if (onOpenClaims) onOpenClaims();
                   }}
                 >
-                  <BookmarkCheck size={14} />
+                  <BookmarkCheck size={16} />
                   <span>My Claims</span>
                 </button>
 
@@ -218,7 +240,7 @@ export default function Header({
                     if (onOpenProfile) onOpenProfile();
                   }}
                 >
-                  <User size={14} />
+                  <User size={17} />
                   <span>Contributor Profile</span>
                 </button>
 
@@ -232,7 +254,7 @@ export default function Header({
                     onLogout();
                   }}
                 >
-                  <LogOut size={13} />
+                  <LogOut size={16} />
                   <span>Log out</span>
                 </button>
               </div>
@@ -246,9 +268,9 @@ export default function Header({
                 onClick={() => setUserMenuOpen((prev) => !prev)}
                 title="Account menu (Claims, Profile)"
               >
-                <User size={14} style={{ color: "var(--text-secondary)" }} />
+                <User size={17} style={{ color: "var(--text-secondary)" }} />
                 <span className="user-name-label">Account</span>
-                <ChevronDown size={11} style={{ color: "var(--text-muted)" }} />
+                <ChevronDown size={14} style={{ color: "var(--text-muted)" }} />
               </div>
 
               {userMenuOpen && (
@@ -266,7 +288,7 @@ export default function Header({
                       if (onOpenClaims) onOpenClaims();
                     }}
                   >
-                    <BookmarkCheck size={14} />
+                    <BookmarkCheck size={16} />
                     <span>My Claims</span>
                   </button>
 
@@ -278,7 +300,7 @@ export default function Header({
                       if (onOpenProfile) onOpenProfile();
                     }}
                   >
-                    <User size={14} />
+                    <User size={17} />
                     <span>Contributor Profile</span>
                   </button>
 
@@ -293,7 +315,7 @@ export default function Header({
                         onMockLogin();
                       }}
                     >
-                      <Sparkles size={14} style={{ color: "var(--gsoc-yellow-active)" }} />
+                      <Sparkles size={16} style={{ color: "var(--gsoc-yellow-active)" }} />
                       <span>Instant Sign In (@ShrijalDubey)</span>
                     </button>
                   )}
@@ -303,7 +325,7 @@ export default function Header({
                     className="user-menu-item"
                     style={{ textDecoration: "none" }}
                   >
-                    <GithubIcon size={14} />
+                    <GithubIcon size={16} />
                     <span>Sign in with GitHub (OAuth)</span>
                   </a>
                 </div>
@@ -322,7 +344,7 @@ export default function Header({
               }}
               title="Sign in with your GitHub account to save repo history and claim issues"
             >
-              <GithubIcon size={13} />
+              <GithubIcon size={16} />
               <span>Sign in</span>
             </button>
           </div>

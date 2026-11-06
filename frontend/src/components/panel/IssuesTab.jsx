@@ -48,7 +48,7 @@ export default function IssuesTab({
     <>
       <div className="issues-toolbar">
         <div className="search-wrap">
-          <Search size={13} />
+          <Search size={16} />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search title, label, file..." />
         </div>
 
