@@ -67,10 +67,9 @@ export default function LoadTab({
                 rel="noreferrer"
                 className="btn-prominent-github"
                 title="View repository on GitHub"
+                aria-label="View repository on GitHub"
               >
-                <GithubIcon size={15} />
-                <span>GitHub</span>
-                <ExternalLink size={12} />
+                <GithubIcon size={17} />
               </a>
             </div>
           </div>

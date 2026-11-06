@@ -12,19 +12,19 @@
   --gsoc-black-hover: #0F172A;
   --gsoc-dark-surface: #242D3D;
 
-  /* Semantic surfaces — Warm light-yellow ivory ambient */
-  --bg: #FAF9F0;                /* Warm, eye-friendly light yellow tint */
+  /* Semantic surfaces — Clean White Backdrop */
+  --bg: #FFFFFF;                /* Pure clean white background */
   --bg-surface: #FFFFFF;        /* Crisp card surface */
-  --bg-subtle: #FDFCE9;         /* Very soft light-yellow container */
+  --bg-subtle: #F8FAFC;         /* Soft light neutral container */
   --bg-card: #FFFFFF;
-  --bg-tint: #FEFCE8;           /* Warm light yellow tint */
-  --bg-hover: #FEF9C3;          /* Light yellow interactive hover */
+  --bg-tint: #F8FAFC;           /* Clean surface tint */
+  --bg-hover: #F1F5F9;          /* Neutral interactive hover */
 
   /* Borders & Dividers */
-  --border: #EDE7CE;            /* Warm divider with golden undertone */
-  --border-strong: #DCD4B6;
-  --border-focus: #EAB308;
-  --border-yellow: rgba(234, 179, 8, 0.45);
+  --border: #E2E8F0;            /* Clean neutral divider */
+  --border-strong: #CBD5E1;
+  --border-focus: #FACC15;
+  --border-yellow: rgba(234, 179, 8, 0.30);
 
   /* Text hierarchy (Optimized readability and low eye fatigue) */
   --text-primary: #1E293B;

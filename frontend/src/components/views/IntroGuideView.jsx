@@ -156,10 +156,9 @@ export default function IntroGuideView({ onBrowseOrgs, onLoadSample }) {
               rel="noopener noreferrer"
               className="btn-prominent-github"
               title="View GSoC Buddy on GitHub"
+              aria-label="View GSoC Buddy on GitHub"
             >
-              <GithubIcon size={16} />
-              <span>GitHub</span>
-              <ExternalLink size={13} />
+              <GithubIcon size={18} />
             </a>
           </div>
         </header>
@@ -260,16 +259,16 @@ export default function IntroGuideView({ onBrowseOrgs, onLoadSample }) {
               <defs>
                 {/* Light Yellow Area Gradient for Projects */}
                 <linearGradient id="areaGradYellow" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#FACC15" stopOpacity="0.50" />
-                  <stop offset="60%" stopColor="#FDE047" stopOpacity="0.18" />
-                  <stop offset="100%" stopColor="#FEFCE8" stopOpacity="0.01" />
+                  <stop offset="0%" stopColor="#FEF08A" stopOpacity="0.85" />
+                  <stop offset="50%" stopColor="#FEF9C3" stopOpacity="0.55" />
+                  <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.05" />
                 </linearGradient>
 
-                {/* Warm Amber / Gold Gradient for Organizations */}
+                {/* Soft Light Yellow Gradient for Organizations */}
                 <linearGradient id="areaGradAmber" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#D97706" stopOpacity="0.45" />
-                  <stop offset="60%" stopColor="#F59E0B" stopOpacity="0.15" />
-                  <stop offset="100%" stopColor="#FEFCE8" stopOpacity="0.01" />
+                  <stop offset="0%" stopColor="#FDE68A" stopOpacity="0.75" />
+                  <stop offset="50%" stopColor="#FEF3C7" stopOpacity="0.45" />
+                  <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.05" />
                 </linearGradient>
 
                 {/* Subtle Glow Filter for Curve Lines */}

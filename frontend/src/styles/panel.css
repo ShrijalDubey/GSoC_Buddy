@@ -192,8 +192,8 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
 .load-hint { font-size: 12px; color: var(--text-muted); line-height: 1.5; }
 
 .active-repo-card {
-  background: #FFFDF5;
-  border: 1px solid var(--gsoc-yellow-border);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: 10px 14px;
   display: flex;
@@ -972,7 +972,7 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
 /* Unauthenticated state card */
 .claims-unauth-card {
   background: var(--bg-card);
-  border: 1px solid var(--border-yellow);
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
   padding: 24px 18px;
   text-align: center;
@@ -1933,8 +1933,8 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
   display: flex;
   align-items: center;
   gap: 16px;
-  background: linear-gradient(135deg, rgba(254, 189, 23, 0.12) 0%, rgba(254, 189, 23, 0.04) 100%);
-  border: 1px solid var(--gsoc-yellow-border);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
   padding: 16px 20px;
 }
@@ -1977,7 +1977,7 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
   gap: 6px;
   padding: 8px 14px;
   background: var(--bg-card);
-  border: 1px solid var(--gsoc-yellow-border);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   font-size: 12.5px;
   font-weight: 700;
@@ -2424,32 +2424,30 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
   font-weight: 700;
 }
 
-/* Prominent GitHub Button Everywhere (Cards, Hero, Header, Tabs) */
+/* Prominent GitHub Icon Button (Just the icon, no text) */
 .btn-prominent-github {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-family: 'Inter', sans-serif;
-  font-size: 12.5px;
-  font-weight: 700;
-  color: #0F172A;
-  background: #FEF9C3;
-  border: 1.5px solid #EAB308;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
   border-radius: var(--radius-sm);
-  padding: 5px 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
   text-decoration: none;
-  box-shadow: 0 1px 3px rgba(234, 179, 8, 0.2);
+  box-shadow: var(--shadow-xs);
   transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
-  white-space: nowrap;
   cursor: pointer;
   flex-shrink: 0;
+  padding: 0;
 }
 
 .btn-prominent-github:hover {
-  background: #FDE047;
-  border-color: #CA8A04;
-  color: #000000;
-  box-shadow: 0 3px 8px rgba(234, 179, 8, 0.35);
+  background: #0F172A;
+  border-color: #0F172A;
+  color: #FFFFFF;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2);
   transform: translateY(-1px);
 }
 
@@ -2466,7 +2464,7 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
   gap: 14px;
   padding-bottom: 12px;
   margin-bottom: 14px;
-  border-bottom: 1.5px solid var(--border);
+  border-bottom: 1px solid var(--border);
 }
 
 .org-projects-title-wrap {
@@ -2495,9 +2493,9 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
   font-family: 'JetBrains Mono', monospace;
   font-size: 12px;
   font-weight: 700;
-  background: var(--bg-hover);
-  color: #92400E;
-  border: 1px solid var(--border-yellow);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
   padding: 2px 9px;
   border-radius: var(--radius-pill);
 }
@@ -2508,7 +2506,7 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
   align-items: center;
   gap: 8px;
   background: var(--bg-card);
-  border: 1.5px solid var(--border-yellow);
+  border: 1px solid var(--border);
   border-radius: var(--radius-pill);
   padding: 6px 14px;
   min-width: 280px;
@@ -2518,12 +2516,12 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
 }
 
 .org-projects-search-bar:focus-within {
-  border-color: #EAB308;
-  box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.25);
+  border-color: #CBD5E1;
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.05);
 }
 
 .org-projects-search-bar .org-search-icon {
-  color: #CA8A04;
+  color: var(--text-muted);
   flex-shrink: 0;
 }
 
@@ -2560,7 +2558,7 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
   color: var(--text-primary);
 }
 
-/* Past Projects List: Distinct, Separated Cards with Clear Descriptions */
+/* Past Projects List: Distinct, Separated Cards (No Yellow Highlight Border) */
 .org-projects-list {
   display: flex;
   flex-direction: column;
@@ -2570,23 +2568,20 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
 
 .org-project-card {
   background: var(--bg-card);
-  border: 1.5px solid var(--border);
-  border-left: 5px solid var(--gsoc-yellow);
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
   padding: 18px 22px;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--shadow-xs);
   transition: all 0.2s ease;
 }
 
 .org-project-card:hover {
   border-color: var(--border-strong);
-  border-left-color: #CA8A04;
-  box-shadow: 0 4px 14px rgba(234, 179, 8, 0.15);
+  box-shadow: var(--shadow-sm);
   transform: translateY(-1.5px);
-  background: #FFFFFA;
 }
 
 .org-project-card-header {
@@ -3001,20 +2996,17 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
 
 .intro-num-card {
   background: var(--bg-card);
-  border: 1.5px solid var(--border);
-  border-top: 4px solid var(--gsoc-yellow);
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
   padding: 20px 22px;
   transition: all 0.2s ease;
-  backdrop-filter: blur(10px);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--shadow-xs);
 }
 
 .intro-num-card:hover {
-  border-color: var(--border-yellow);
-  border-top-color: #CA8A04;
+  border-color: var(--border-strong);
   transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(234, 179, 8, 0.15);
+  box-shadow: var(--shadow-sm);
 }
 
 .intro-num-val {

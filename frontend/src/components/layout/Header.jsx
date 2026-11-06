@@ -116,7 +116,7 @@ export default function Header({
       </div>
 
       <div className="header-actions">
-        {/* Prominent GitHub Button Everywhere */}
+        {/* Prominent GitHub Button: Just the icon, no text */}
         <a
           href={
             activeRepo
@@ -131,10 +131,13 @@ export default function Header({
               ? `Open ${activeRepo.owner}/${activeRepo.repo} repository on GitHub`
               : "Open GSoC Buddy repository on GitHub"
           }
+          aria-label={
+            activeRepo
+              ? `Open ${activeRepo.owner}/${activeRepo.repo} repository on GitHub`
+              : "Open GSoC Buddy repository on GitHub"
+          }
         >
-          <GithubIcon size={16} />
-          <span className="header-gh-label">{activeRepo ? `${activeRepo.repo}` : "GitHub"}</span>
-          <ExternalLink size={12} />
+          <GithubIcon size={18} />
         </a>
 
         {/* Grouped Export & Share Dropdown */}

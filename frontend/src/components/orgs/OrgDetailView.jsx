@@ -351,7 +351,7 @@ export default function OrgDetailView({ org, onInspectRepo, busy }) {
               </a>
             )}
 
-            {/* Prominent GitHub Button in Hero */}
+            {/* Prominent GitHub Button in Hero: Just the icon, no text */}
             {activeOrg.source_code && (
               <a
                 href={activeOrg.source_code}
@@ -359,10 +359,9 @@ export default function OrgDetailView({ org, onInspectRepo, busy }) {
                 rel="noopener noreferrer"
                 className="btn-prominent-github hero-github-btn"
                 title="Open Source Code Repository on GitHub"
+                aria-label="Open Source Code Repository on GitHub"
               >
-                <GithubIcon size={16} />
-                <span>GitHub Repository</span>
-                <ExternalLink size={13} />
+                <GithubIcon size={18} />
               </a>
             )}
           </div>
@@ -463,11 +462,11 @@ export default function OrgDetailView({ org, onInspectRepo, busy }) {
               preserveAspectRatio="xMidYMid meet"
             >
               <defs>
-                {/* Light Yellow Area Gradient Fill */}
+                {/* Vibrant Light Yellow Area Gradient Fill */}
                 <linearGradient id="orgAreaGradYellow" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#FACC15" stopOpacity="0.55" />
-                  <stop offset="65%" stopColor="#FEF08A" stopOpacity="0.20" />
-                  <stop offset="100%" stopColor="#FEFCE8" stopOpacity="0.01" />
+                  <stop offset="0%" stopColor="#FEF08A" stopOpacity="0.85" />
+                  <stop offset="50%" stopColor="#FEF9C3" stopOpacity="0.55" />
+                  <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.05" />
                 </linearGradient>
 
                 {/* Glow Filter */}
@@ -758,7 +757,7 @@ export default function OrgDetailView({ org, onInspectRepo, busy }) {
                       <h4 className="org-project-title">{proj.title}</h4>
                     </div>
 
-                    {/* Prominent GitHub Button in Card Header */}
+                    {/* Prominent GitHub Button: Just the icon, no text */}
                     {ghUrl && (
                       <a
                         href={ghUrl}
@@ -766,10 +765,9 @@ export default function OrgDetailView({ org, onInspectRepo, busy }) {
                         rel="noopener noreferrer"
                         className="btn-prominent-github"
                         title={proj.code_url ? "View deliverable code on GitHub" : "View organization repository on GitHub"}
+                        aria-label={proj.code_url ? "View deliverable code on GitHub" : "View organization repository on GitHub"}
                       >
-                        <GithubIcon size={15} />
-                        <span>{proj.code_url ? "GitHub Code" : "GitHub Repo"}</span>
-                        <ExternalLink size={12} />
+                        <GithubIcon size={17} />
                       </a>
                     )}
                   </div>
@@ -811,10 +809,9 @@ export default function OrgDetailView({ org, onInspectRepo, busy }) {
                         rel="noopener noreferrer"
                         className="btn-prominent-github"
                         title="View project details on GSoC archive"
+                        aria-label="View project details on GSoC archive"
                       >
-                        <Globe size={14} />
-                        <span>GSoC Archive</span>
-                        <ExternalLink size={12} />
+                        <Globe size={16} />
                       </a>
                     )}
                   </div>

@@ -220,10 +220,17 @@ export default function DetailTab({
           </button>
         )}
 
-        {/* Open on GitHub */}
+        {/* Open on GitHub: Just the icon, no text */}
         {issueUrl && (
-          <a className="btn-prominent-github" href={issueUrl} target="_blank" rel="noopener noreferrer">
-            <GithubIcon size={14} /> <span>Open on GitHub</span> <ExternalLink size={12} />
+          <a
+            className="btn-prominent-github"
+            href={issueUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Open issue on GitHub"
+            aria-label="Open issue on GitHub"
+          >
+            <GithubIcon size={16} />
           </a>
         )}
 
