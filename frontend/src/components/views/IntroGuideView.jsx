@@ -80,7 +80,7 @@ function buildAreaPath(points, bottomY) {
 
 export default function IntroGuideView({ onBrowseOrgs, onLoadSample }) {
   const [chartMode, setChartMode] = useState("both"); // "both" | "projects" | "orgs"
-  const [hoveredIndex, setHoveredIndex] = useState(10); // Default to 2026 (index 10)
+  const [hoveredIndex, setHoveredIndex] = useState(null); // Initially nothing is selected
 
   // Chart dimensions calibrated for clarity
   const svgWidth = 940;
@@ -114,9 +114,9 @@ export default function IntroGuideView({ onBrowseOrgs, onLoadSample }) {
   const orgAreaPath = buildAreaPath(orgPoints, chartBottom);
   const orgLinePath = buildSmoothPath(orgPoints);
 
-  const activeData = GSOC_YEARLY[hoveredIndex] || GSOC_YEARLY[10];
-  const activeProjPoint = projectPoints[hoveredIndex] || projectPoints[10];
-  const activeOrgPoint = orgPoints[hoveredIndex] || orgPoints[10];
+  const activeData = hoveredIndex !== null ? GSOC_YEARLY[hoveredIndex] : null;
+  const activeProjPoint = hoveredIndex !== null ? projectPoints[hoveredIndex] : null;
+  const activeOrgPoint = hoveredIndex !== null ? orgPoints[hoveredIndex] : null;
 
   return (
     <div className="intro-guide-wrapper">
@@ -217,20 +217,26 @@ export default function IntroGuideView({ onBrowseOrgs, onLoadSample }) {
                 <h3>GSoC Annual Distribution & Trends (2016–2026 Area Chart)</h3>
               </div>
               <div className="intro-chart-active-tag">
-                <span className="active-tag-year">{activeData.year}</span>
-                <span className="active-tag-divider">·</span>
-                {(chartMode === "both" || chartMode === "projects") && (
-                  <span className="active-tag-projects">
-                    <Layers size={14} style={{ display: "inline", verticalAlign: "middle", marginRight: "3px" }} />
-                    {activeData.projects.toLocaleString()} Projects
-                  </span>
-                )}
-                {chartMode === "both" && <span className="active-tag-divider">·</span>}
-                {(chartMode === "both" || chartMode === "orgs") && (
-                  <span className="active-tag-orgs">
-                    <Building2 size={14} style={{ display: "inline", verticalAlign: "middle", marginRight: "3px" }} />
-                    {activeData.orgs} Orgs
-                  </span>
+                {activeData ? (
+                  <>
+                    <span className="active-tag-year">{activeData.year}</span>
+                    <span className="active-tag-divider">·</span>
+                    {(chartMode === "both" || chartMode === "projects") && (
+                      <span className="active-tag-projects">
+                        <Layers size={14} style={{ display: "inline", verticalAlign: "middle", marginRight: "3px" }} />
+                        {activeData.projects.toLocaleString()} Projects
+                      </span>
+                    )}
+                    {chartMode === "both" && <span className="active-tag-divider">·</span>}
+                    {(chartMode === "both" || chartMode === "orgs") && (
+                      <span className="active-tag-orgs">
+                        <Building2 size={14} style={{ display: "inline", verticalAlign: "middle", marginRight: "3px" }} />
+                        {activeData.orgs} Orgs
+                      </span>
+                    )}
+                  </>
+                ) : (
+                  <span style={{ color: "var(--text-muted)" }}>Hover any year to view stats</span>
                 )}
               </div>
             </div>
@@ -261,7 +267,7 @@ export default function IntroGuideView({ onBrowseOrgs, onLoadSample }) {
           </div>
 
           {/* SVG Area Chart Viewport */}
-          <div className="intro-chart-viewport">
+          <div className="intro-chart-viewport" onMouseLeave={() => setHoveredIndex(null)}>
             <svg
               viewBox={`0 0 ${svgWidth} ${svgHeight}`}
               className="intro-chart-svg"
@@ -324,16 +330,18 @@ export default function IntroGuideView({ onBrowseOrgs, onLoadSample }) {
               })}
 
               {/* Interactive Vertical Cursor Line for Hovered Year */}
-              <line
-                x1={activeProjPoint.x}
-                y1={chartTop - 10}
-                x2={activeProjPoint.x}
-                y2={chartBottom}
-                stroke="#EAB308"
-                strokeWidth="1.5"
-                strokeDasharray="3 3"
-                opacity="0.8"
-              />
+              {activeProjPoint && (
+                <line
+                  x1={activeProjPoint.x}
+                  y1={chartTop - 10}
+                  x2={activeProjPoint.x}
+                  y2={chartBottom}
+                  stroke="#EAB308"
+                  strokeWidth="1.5"
+                  strokeDasharray="3 3"
+                  opacity="0.8"
+                />
+              )}
 
               {/* Projects Area & Line */}
               {(chartMode === "both" || chartMode === "projects") && (
@@ -465,7 +473,7 @@ export default function IntroGuideView({ onBrowseOrgs, onLoadSample }) {
               })}
 
               {/* Hover Floating Tooltip on the Active Year */}
-              {activeProjPoint && (
+              {activeProjPoint && activeData && (
                 <g>
                   {chartMode === "both" && (
                     <g>
