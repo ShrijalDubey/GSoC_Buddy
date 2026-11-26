@@ -10,7 +10,6 @@ import {
   Compass,
 } from "lucide-react";
 import GithubIcon from "../ui/GithubIcon";
-import mascotLogo from "../../assets/logo.png";
 
 const GSOC_YEARLY = [
   { year: "2016", orgs: 178, projects: 1032 },
@@ -46,7 +45,7 @@ const HOW_TO_STEPS = [
   {
     step: "4",
     title: "Locate Exact Source Files",
-    desc: "BM25 AST ranking pinpoints the exact 3–5 source files and functions needed to resolve each issue with blast-radius context.",
+    desc: "Find the exact source files and functions needed to resolve each issue with code context.",
   },
 ];
 
@@ -120,11 +119,6 @@ export default function IntroGuideView({ onBrowseOrgs, onLoadSample }) {
 
   return (
     <div className="intro-guide-wrapper">
-      {/* Translucent mascot image in background using logo.png */}
-      <div className="intro-mascot-bg-wrap" aria-hidden="true">
-        <img src={mascotLogo} alt="" className="intro-mascot-bg" />
-      </div>
-
       <div className="intro-guide-container">
         {/* Top Header Bar with Proper Small Description of the App */}
         <header className="intro-top-banner">
@@ -134,8 +128,8 @@ export default function IntroGuideView({ onBrowseOrgs, onLoadSample }) {
               <span className="intro-brand-badge">Google Summer of Code</span>
             </div>
             <p className="intro-top-subtitle">
-              An intelligent open-source contributor copilot for Google Summer of Code. Discover beginner-friendly issues,
-              localize exact source files with BM25 AST ranking, and explore 11 years of mentoring organizations and past deliverables.
+              Your open-source contributor guide for Google Summer of Code. Discover beginner-friendly issues,
+              find the right source files to edit, and explore 11 years of mentoring organizations.
             </p>
           </div>
 

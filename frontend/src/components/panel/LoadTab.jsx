@@ -25,7 +25,7 @@ export default function LoadTab({
       <div>
         <div className="load-section-title">Load a Repository</div>
         <p className="load-hint" style={{ marginBottom: 12 }}>
-          Triage open issues and map exact files using BM25 AST localization.
+          Paste a GitHub repo URL to analyze its issues and map them to relevant source files.
         </p>
         <div className="input-row">
           <input

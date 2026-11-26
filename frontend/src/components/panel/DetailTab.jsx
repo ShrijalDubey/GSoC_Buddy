@@ -2,7 +2,6 @@ import { useState, useEffect } from "react";
 import {
   AlignLeft,
   MapPin,
-  Zap,
   Bot,
   Calendar,
   MessageSquare,
@@ -17,7 +16,6 @@ import {
   Sparkles,
 } from "lucide-react";
 import { SafeText } from "../../utils/SafeText";
-import { computeBlastImpactScore, describeBlastRadius } from "../../utils/graph";
 import GithubIcon from "../ui/GithubIcon";
 
 function formatDate(dateStr) {
@@ -124,8 +122,6 @@ export default function DetailTab({
   }
 
   const conf = Math.round((selectedIssue.first_pr_confidence || 0) * 100);
-  const blastScore = computeBlastImpactScore(selectedIssue, graph);
-  const blast = blastScore > 0 ? describeBlastRadius(blastScore) : null;
   const formattedCreated = formatDate(selectedIssue.created_at);
   const formattedUpdated = formatDate(selectedIssue.updated_at);
 
@@ -335,15 +331,7 @@ export default function DetailTab({
         )}
       </div>
 
-      {/* Blast Radius Section */}
-      {blast && (
-        <div className="blast-text" style={{ marginTop: 16, borderColor: `${blast.color}55` }}>
-          <Zap size={12} style={{ color: blast.color }} />
-          <span>
-            <strong style={{ color: blast.color }}>{blast.label}</strong> ({blastScore}/100) — based on graph centrality &amp; dependencies
-          </span>
-        </div>
-      )}
+
 
       {/* Description Section */}
       <div className="detail-meta-section" style={{ marginTop: 16 }}>

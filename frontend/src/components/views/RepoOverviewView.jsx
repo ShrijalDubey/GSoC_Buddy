@@ -63,8 +63,18 @@ export default function RepoOverviewView({
         degree: degreeMap[node.id] || 0,
       }))
       .sort((a, b) => b.degree - a.degree)
+      .filter(f => f.degree > 0)
       .slice(0, 8);
   }, [graph]);
+
+  const healthScore = health?.overall_score || health?.score || 0;
+  const hasAnyMetrics =
+    (graph?.nodes?.length > 0) ||
+    (graph?.links?.length > 0) ||
+    (issues?.length > 0) ||
+    (firstPrIssues.length > 0) ||
+    (duplicateIssues.length > 0) ||
+    (healthScore > 0);
 
   return (
     <div className="repo-overview-container">
@@ -131,6 +141,7 @@ export default function RepoOverviewView({
       </div>
 
       {/* Amount of Info Fetched Metrics Grid */}
+      {hasAnyMetrics && (
       <div className="overview-metrics-section">
         <h2 className="overview-section-title">
           <TrendingUp size={16} />
@@ -138,6 +149,7 @@ export default function RepoOverviewView({
         </h2>
 
         <div className="overview-metrics-grid">
+          {(graph?.nodes?.length > 0) && (
           <div className="overview-metric-card">
             <div className="metric-icon-wrap blue">
               <FileCode size={18} />
@@ -147,7 +159,9 @@ export default function RepoOverviewView({
               <span className="metric-label">Files Analyzed & Indexed</span>
             </div>
           </div>
+          )}
 
+          {(graph?.links?.length > 0) && (
           <div className="overview-metric-card">
             <div className="metric-icon-wrap amber">
               <GitFork size={18} style={{ transform: "rotate(90deg)" }} />
@@ -157,7 +171,9 @@ export default function RepoOverviewView({
               <span className="metric-label">Dependency Edges Mapped</span>
             </div>
           </div>
+          )}
 
+          {(issues?.length > 0) && (
           <div className="overview-metric-card">
             <div className="metric-icon-wrap green">
               <ListTodo size={18} />
@@ -167,7 +183,9 @@ export default function RepoOverviewView({
               <span className="metric-label">Open Issues Triaged</span>
             </div>
           </div>
+          )}
 
+          {(firstPrIssues.length > 0) && (
           <div className="overview-metric-card">
             <div className="metric-icon-wrap yellow">
               <Award size={18} />
@@ -177,7 +195,9 @@ export default function RepoOverviewView({
               <span className="metric-label">First-PR Friendly Issues</span>
             </div>
           </div>
+          )}
 
+          {(duplicateIssues.length > 0) && (
           <div className="overview-metric-card">
             <div className="metric-icon-wrap purple">
               <Layers size={18} />
@@ -187,20 +207,24 @@ export default function RepoOverviewView({
               <span className="metric-label">Duplicate Clusters Detected</span>
             </div>
           </div>
+          )}
 
+          {(healthScore > 0) && (
           <div className="overview-metric-card">
             <div className="metric-icon-wrap red">
               <Heart size={18} />
             </div>
             <div className="metric-info">
               <span className="metric-value">
-                {health?.overall_score || health?.score || 85}/100
+                {healthScore}/100
               </span>
               <span className="metric-label">Maintainability & Health</span>
             </div>
           </div>
+          )}
         </div>
       </div>
+      )}
 
       {/* Core Architectural Entry Points */}
       {topEntryFiles.length > 0 && (
