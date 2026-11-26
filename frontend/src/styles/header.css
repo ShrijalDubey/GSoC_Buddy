@@ -417,14 +417,14 @@
 }
 
 .header-ingest-pill .spinning {
-  color: #B45309;
+  color: var(--text-accent);
   animation: spin 1s linear infinite;
   flex-shrink: 0;
 }
 
 .ingest-pill-repo {
   font-weight: 700;
-  color: #92400E;
+  color: var(--text-accent);
   max-width: 140px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -468,14 +468,34 @@
   }
 }
 
+/* Profile nudge pill */
+.header-profile-nudge {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 4px 10px; border-radius: 999px;
+  background: var(--gsoc-yellow-tint); border: 1px solid var(--gsoc-yellow-border);
+  color: var(--gsoc-yellow-active); font-size: 11.5px; font-weight: 600;
+  cursor: pointer; transition: all 0.15s; white-space: nowrap;
+}
+.header-profile-nudge:hover { background: var(--gsoc-yellow-soft); border-color: var(--gsoc-yellow); }
+@media (max-width: 600px) { .header-profile-nudge span { display: none; } }
+
+/* Dark mode toggle button */
+.btn-dark-toggle {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 36px; height: 36px; border-radius: 50%;
+  background: var(--bg-surface); border: 1px solid var(--border);
+  color: var(--text-secondary); cursor: pointer; transition: all 0.18s; flex-shrink: 0;
+}
+.btn-dark-toggle:hover { background: var(--bg-hover); color: var(--text-primary); border-color: var(--border-strong); }
+
 /* Original Black and White GitHub Icon Button in Header */
 .btn-header-github {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 6px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
   background: #24292F;
   border: 1px solid #1B1F24;
   color: #FFFFFF;

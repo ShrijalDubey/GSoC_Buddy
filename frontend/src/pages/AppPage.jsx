@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useCallback } from "react";
+import { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import Header from "../components/layout/Header";
 import LeftPanel from "../components/layout/LeftPanel";
 import RepoGraph2D from "../components/graph/RepoGraph2D";
@@ -26,10 +26,21 @@ const DIFF_ORDER = { easy: 0, medium: 1, hard: 2 };
 
 export default function AppPage() {
   const [toast, setToast] = useState(null);
-  const flash = (msg, type = "ok") => {
+  const toastTimerRef = useRef(null);
+  const flash = useCallback((msg, type = "ok") => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setToast({ msg, type });
-    setTimeout(() => setToast(null), 3500);
-  };
+    toastTimerRef.current = setTimeout(() => setToast(null), 3800);
+  }, []);
+
+  // Dark mode state
+  const [darkMode, setDarkMode] = useState(() => {
+    try { return localStorage.getItem('atlo_dark_mode') === 'true'; } catch { return false; }
+  });
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', darkMode ? 'dark' : 'light');
+    try { localStorage.setItem('atlo_dark_mode', darkMode); } catch {}
+  }, [darkMode]);
 
   const [user, setUser] = useState(null);
   const [history, setHistory] = useState([]);
@@ -53,8 +64,9 @@ export default function AppPage() {
 
   // Account modal: null | "claims" | "profile"
   const [accountModal, setAccountModal] = useState(null);
-  // First-time contributor onboarding modal
+  // First-time contributor onboarding modal & completion status
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const [onboardingCompleted, setOnboardingCompleted] = useState(false);
 
   const [colorMode, setColorMode] = useState("module");
   const [q, setQ] = useState("");
@@ -126,7 +138,9 @@ export default function AppPage() {
       const profRes = await fetch("/api/user/profile", { credentials: "include" });
       if (profRes.ok) {
         const profData = await profRes.json();
-        if (!profData.onboarding_completed) {
+        const completed = !!profData.onboarding_completed;
+        setOnboardingCompleted(completed);
+        if (!completed) {
           setShowOnboarding(true);
         }
       }
@@ -439,7 +453,7 @@ export default function AppPage() {
     try {
       await handleIngest(cleaned);
     } catch (err) {
-      flash(`Failed to inspect repository: ${err?.message || "Unknown error"}`);
+      flash(`Failed to inspect repository: ${err?.message || "Unknown error"}`, "error");
     }
   }
 
@@ -491,6 +505,21 @@ export default function AppPage() {
       return b.number - a.number;
     });
   }, [issues, diff, labelF, q, sort, groupFilter]);
+
+  // Stale repo notification (> 3 days old)
+  useEffect(() => {
+    if (!activeRepo) return;
+    const repoEntry = history.find(h =>
+      h.owner?.toLowerCase() === activeRepo.owner?.toLowerCase() &&
+      h.repo?.toLowerCase() === activeRepo.repo?.toLowerCase()
+    );
+    const lastTimestamp = repoEntry?.loadedAt || activeRepo.ingested_at || activeRepo.updated_at;
+    if (!lastTimestamp) return;
+    const daysSince = (Date.now() - new Date(lastTimestamp).getTime()) / (1000 * 60 * 60 * 24);
+    if (daysSince >= 3) {
+      flash(`This project was last loaded ${Math.floor(daysSince)} days ago. Consider reloading it to update the info.`, "ok");
+    }
+  }, [activeRepo?.owner, activeRepo?.repo]); // eslint-disable-line
 
   return (
     <div
@@ -557,6 +586,10 @@ export default function AppPage() {
         isIngesting={busy === "ingest"}
         ingestStatus={ingestStatus}
         loadingRepoUrl={repoUrl}
+        onboardingIncomplete={user ? !onboardingCompleted : true}
+        onOpenOnboarding={() => (user ? setShowOnboarding(true) : setAccountModal("profile"))}
+        darkMode={darkMode}
+        onToggleDark={() => setDarkMode(d => !d)}
       />
 
       {/* Backdrop overlay on mobile when panel is expanded */}
@@ -648,9 +681,8 @@ export default function AppPage() {
                   title={selectedIssue ? `View details for issue #${selectedIssue.number}` : "Select an issue from the left panel"}
                 >
                   <FileText size={16} />
-                  <span>
-                    {selectedIssue ? `Issue #${selectedIssue.number} Details` : "Issue Details"}
-                  </span>
+                  <span>Issue Details</span>
+                  {selectedIssue && <span className="view-switch-badge">#{selectedIssue.number}</span>}
                 </button>
 
                 <button
@@ -728,6 +760,7 @@ export default function AppPage() {
                       activeRepo={activeRepo}
                       colorMode={colorMode}
                       onColorModeChange={handleColorModeChange}
+                      darkMode={darkMode}
                     />
                   ) : (
                     <div className="graph-off-view">
@@ -793,6 +826,7 @@ export default function AppPage() {
         onClose={() => setShowOnboarding(false)}
         onComplete={() => {
           setShowOnboarding(false);
+          setOnboardingCompleted(true);
           flash("Your preferences have been saved");
         }}
         user={user}

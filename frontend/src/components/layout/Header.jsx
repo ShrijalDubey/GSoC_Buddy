@@ -10,6 +10,8 @@ import {
   User,
   Loader2,
   ExternalLink,
+  Moon,
+  Sun,
 } from "lucide-react";
 import GithubIcon from "../ui/GithubIcon";
 import logo from "../../assets/logo.png";
@@ -43,6 +45,10 @@ export default function Header({
   isIngesting,
   ingestStatus,
   loadingRepoUrl,
+  onboardingIncomplete,
+  onOpenOnboarding,
+  darkMode,
+  onToggleDark,
 }) {
   const [exportOpen, setExportOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
@@ -113,9 +119,34 @@ export default function Header({
             {graph.nodes.length} files · {issues.length} issues
           </span>
         )}
+
+        {/* Profile nudge pill */}
+        {onboardingIncomplete && (
+          <button
+            type="button"
+            className="header-profile-nudge"
+            onClick={onOpenOnboarding || onOpenProfile}
+            title="Complete your personalized questions for tailored issue recommendations"
+          >
+            <Sparkles size={12} />
+            <span>Complete personalized questions</span>
+          </button>
+        )}
       </div>
 
       <div className="header-actions">
+        {/* Dark mode toggle */}
+        {onToggleDark && (
+          <button
+            type="button"
+            className="btn-dark-toggle"
+            onClick={onToggleDark}
+            title={darkMode ? "Switch to light mode" : "Switch to dark mode"}
+          >
+            {darkMode ? <Sun size={16} /> : <Moon size={16} />}
+          </button>
+        )}
+
         {/* Prominent GitHub Button: Just the icon, no text */}
         <a
           href={
@@ -146,10 +177,10 @@ export default function Header({
             <button
               className="btn-header btn-header-ghost"
               onClick={() => setExportOpen((prev) => !prev)}
-              title="Export repository context or copy shareable link"
+              title="Export repository context"
             >
               <Share2 size={16} />
-              <span>Export & Share</span>
+              <span>Export</span>
               <ChevronDown
                 size={11}
                 style={{
@@ -180,23 +211,6 @@ export default function Header({
                 >
                   <FileText size={16} style={{ color: "var(--text-muted)" }} />
                   <span>Export HTML Report</span>
-                </button>
-                <div
-                  style={{
-                    height: "1px",
-                    background: "var(--border)",
-                    margin: "4px 0",
-                  }}
-                />
-                <button
-                  className="export-menu-item"
-                  onClick={() => {
-                    setExportOpen(false);
-                    onShareLink();
-                  }}
-                >
-                  <Share2 size={16} style={{ color: "var(--gsoc-yellow-active)" }} />
-                  <span>Copy Shareable Link</span>
                 </button>
               </div>
             )}

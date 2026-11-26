@@ -44,6 +44,9 @@
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
   padding: 0 4px;
+  height: var(--tabs-h, 44px);
+  min-height: var(--tabs-h, 44px);
+  align-items: center;
 }
 
 .panel-tab {
@@ -52,7 +55,8 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
-  padding: 12px 6px;
+  padding: 0 6px;
+  height: 100%;
   font-size: 12px;
   font-weight: 500;
   color: var(--text-muted);
@@ -120,7 +124,7 @@ input, select {
   border-radius: var(--radius-sm);
   padding: 9px 12px;
   color: var(--text-primary);
-  font-size: 13.5px;
+  font-size: 13px;
   transition: border-color 0.18s, box-shadow 0.18s;
   outline: none;
 }
@@ -128,7 +132,7 @@ input::placeholder { color: var(--gray-400); }
 input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.12); }
 
 .input-row { display: flex; gap: 8px; }
-.input-row input { flex: 1; }
+.input-row input { flex: 1; min-width: 0; }
 .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
 /* Buttons */
@@ -239,7 +243,7 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
 .history-count-badge {
   font-size: 10px;
   font-weight: 700;
-  color: #B45309;
+  color: var(--text-accent);
   background: var(--gsoc-yellow-tint);
   border: 1px solid var(--gsoc-yellow-border);
   padding: 1px 6px;
@@ -454,7 +458,7 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
 .badge-hard { background: var(--hard-bg); color: var(--hard-fg); border-color: #fca5a5; }
 .badge-blue { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
 .badge-green { background: var(--accent-light); color: var(--accent-dark); border-color: var(--green-200); }
-.badge-amber { background: #fffbeb; color: #92400e; border-color: #fde68a; }
+.badge-amber { background: var(--easy-bg); color: var(--easy-fg); border-color: var(--easy-border); }
 .badge-score { background: var(--bg-surface); color: var(--text-secondary); border-color: var(--border); }
 .badge-uncertain { background: #f5f3ff; color: #7c3aed; border-color: #ddd6fe; font-size: 9.5px; }
 
@@ -689,7 +693,7 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
   font-size: 10.5px;
   font-weight: 700;
   background: var(--gsoc-yellow-tint);
-  color: #78350F;
+  color: var(--text-accent);
   border: 1px solid var(--gsoc-yellow-border);
   padding: 2px 7px;
   border-radius: 999px;
@@ -1448,11 +1452,15 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
    ───────────────────────────────────────────────────────────── */
 .main-panel-tabs {
   display: flex;
+  align-items: center;
   background: var(--bg);
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
-  padding: 6px 8px;
+  padding: 0 8px;
   gap: 6px;
+  height: var(--panel-nav-h, 48px);
+  min-height: var(--panel-nav-h, 48px);
+  box-sizing: border-box;
 }
 
 .main-panel-tab {
@@ -1461,7 +1469,8 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
   align-items: center;
   justify-content: center;
   gap: 7px;
-  padding: 8px 10px;
+  height: 34px;
+  padding: 0 10px;
   font-family: 'Outfit', -apple-system, sans-serif;
   font-size: 12.5px;
   font-weight: 600;
@@ -1495,6 +1504,9 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
   flex-shrink: 0;
   padding: 0 4px;
   overflow-x: auto;
+  height: var(--tabs-h, 44px);
+  min-height: var(--tabs-h, 44px);
+  align-items: center;
 }
 
 .sub-panel-tab {
@@ -1503,7 +1515,8 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
   align-items: center;
   justify-content: center;
   gap: 4px;
-  padding: 10px 4px;
+  padding: 0 4px;
+  height: 100%;
   font-size: 11.5px;
   font-weight: 500;
   color: var(--text-muted);
@@ -2119,9 +2132,9 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
 }
 
 .btn-toggle-graph.on {
-  background: rgba(255, 255, 255, 0.95);
+  background: var(--bg-card);
   border: 1px solid #E2A610;
-  color: #92400E;
+  color: var(--text-accent);
 }
 
 .btn-toggle-graph.on:hover {
@@ -2129,13 +2142,13 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
 }
 
 .btn-toggle-graph.off {
-  background: rgba(255, 255, 255, 0.95);
+  background: var(--bg-card);
   border: 1px solid var(--border);
   color: var(--text-muted);
 }
 
 .btn-toggle-graph.off:hover {
-  background: #FFFFFF;
+  background: var(--bg-hover);
   color: var(--text-primary);
   border-color: var(--border-strong);
 }
@@ -2146,7 +2159,7 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #F8F9FA;
+  background: var(--bg-subtle);
   padding: 24px;
 }
 
@@ -2424,14 +2437,14 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
   font-weight: 700;
 }
 
-/* Original Black & White GitHub Icon Button (No Yellow, No Text, Not Circular) */
+/* Original Black & White GitHub Icon Button (No Yellow, No Text, Circular) */
 .btn-prominent-github {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 6px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
   background: #24292F;
   border: 1px solid #1B1F24;
   color: #FFFFFF;
@@ -2725,13 +2738,19 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 16px;
+  padding: 0 16px;
   background: var(--bg-surface);
   border-bottom: 1px solid var(--border);
   z-index: 10;
   gap: 12px;
   flex-shrink: 0;
+  height: var(--panel-nav-h, 48px);
+  min-height: var(--panel-nav-h, 48px);
+  box-sizing: border-box;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
+.viewport-top-toolbar::-webkit-scrollbar { display: none; }
 
 .viewport-view-switcher {
   display: inline-flex;
@@ -2741,11 +2760,25 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
   border-radius: var(--radius-md);
   border: 1px solid var(--border);
   gap: 4px;
+  width: min(520px, 100%);
+  flex-shrink: 0;
+}
+
+.view-switch-badge {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--gsoc-yellow-tint);
+  color: var(--text-accent);
+  border: 1px solid var(--gsoc-yellow-border);
 }
 
 .view-switch-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   padding: 5px 12px;
   font-size: 12px;
@@ -2757,6 +2790,8 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
   cursor: pointer;
   transition: all 0.15s ease;
   white-space: nowrap;
+  flex: 1;
+  min-width: 0;
 }
 
 .view-switch-btn:hover:not(:disabled) {
@@ -2781,10 +2816,25 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
   flex: 1;
   min-height: 0;
   width: 100%;
-  height: calc(100% - 45px);
+  height: calc(100% - var(--panel-nav-h, 48px));
   position: relative;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   background: var(--bg-base);
+}
+
+@media (max-width: 768px) {
+  .issue-detail-workspace {
+    padding: 16px;
+  }
+  .viewport-top-toolbar {
+    padding: 0 10px;
+    gap: 8px;
+  }
+  .view-switch-btn {
+    padding: 5px 8px;
+    font-size: 11.5px;
+  }
 }
 
 .issue-detail-workspace {
@@ -2893,7 +2943,7 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
 .intro-top-cta .btn-prominent-github {
   width: 44px;
   height: 44px;
-  border-radius: var(--radius-md);
+  border-radius: 50%;
 }
 
 .btn-intro-primary {
@@ -3157,6 +3207,7 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
 .intro-chart-active-tag {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
   padding: 4px 12px;
   border-radius: 999px;
@@ -3164,6 +3215,9 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
   border: 1px solid var(--border);
   font-size: 12.5px;
   font-weight: 600;
+  min-width: 260px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .active-tag-year {
@@ -3817,6 +3871,7 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
 .org-chart-active-tag {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
   padding: 4px 12px;
   border-radius: 999px;
@@ -3824,6 +3879,9 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
   border: 1px solid var(--border);
   font-size: 12.5px;
   font-weight: 600;
+  min-width: 245px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .org-chart-svg-wrap {

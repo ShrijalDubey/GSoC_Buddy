@@ -166,7 +166,7 @@ export default function TreeTab({ graph, onFocusFile }) {
 
   return (
     <div className="tree-tab-container">
-      <div className="issues-toolbar" style={{ padding: 0, marginBottom: 12 }}>
+      <div className="issues-toolbar" style={{ padding: 2, marginBottom: 12 }}>
         <div className="search-wrap">
           <Search size={13} />
           <input 
