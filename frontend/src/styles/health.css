@@ -201,7 +201,7 @@
 }
 
 .doc-chip-ok {
-  background: #FFFDF5;
+  background: var(--gsoc-yellow-tint);
   border-color: var(--gsoc-yellow-border);
   color: var(--text-primary);
 }

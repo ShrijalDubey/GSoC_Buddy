@@ -167,3 +167,12 @@
 @media (max-width: 760px) {
   .landing-features { grid-template-columns: 1fr; }
 }
+
+[data-theme="dark"] .landing {
+  background: radial-gradient(circle at 15% 10%, rgba(250,204,21,0.05) 0%, transparent 45%),
+    radial-gradient(circle at 85% 0%, rgba(250,204,21,0.08) 0%, transparent 40%),
+    var(--bg);
+}
+[data-theme="dark"] .landing-bottom-cta { background: var(--bg-surface); border-top: 1px solid var(--border); }
+[data-theme="dark"] .landing-bottom-cta h2 { color: var(--text-primary); }
+[data-theme="dark"] .landing-bottom-cta .btn-try { background: var(--gsoc-yellow); color: #0F172A; }
