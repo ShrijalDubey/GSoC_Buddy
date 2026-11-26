@@ -1,6 +1,5 @@
 """
-GSoC Buddy API — Main FastAPI Application (PRD Section 7 & 7.1).
-Wired composition root aggregating modular APIRouters.
+GSoC Buddy API entry point: wires FastAPI routers, middleware, and startup initialization.
 """
 import logging
 from contextlib import asynccontextmanager
@@ -24,7 +23,7 @@ from backend.routers.user import router as user_router
 from backend.security.headers import SecurityHeadersMiddleware
 from backend.security.rate_limit import RateLimitMiddleware
 
-# Configure server-side logging (PRD 7.1: gsoc_buddy namespace)
+# Configure server-side logging under the gsoc_buddy namespace
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",

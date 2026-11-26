@@ -1,18 +1,5 @@
 """
-Issue→File Mapper Service (PRD Section 5.5, IMPROVE_FILE_MAPPING)
-===================================================================
-High-accuracy issue to repository file mapper featuring:
-  - Robust camelCase/snake_case tokenization with stopword filtering
-  - Python/JavaScript/TypeScript/Go stack trace and line number extraction
-  - Generic-term suppression and ambiguity penalties for shared basenames
-  - BM25/TF-IDF document indexing with field weighting (path, symbols, doc)
-  - Noisy-OR evidence combination (trace + BM25 + symbols + explicit path)
-  - Module boost (modules never generate noise files on their own)
-  - Minimum confidence threshold (MIN_CONFIDENCE = 0.45) with clean empty state
-  - Exclusion of lockfiles, generated files, and binary assets
-  - Dynamic re-ranking with LLMMapper on top candidates
-  - User feedback incorporation (thumbs up/down adjustment)
-  - Honored MAPPER_BACKEND setting ("keyword" | "hybrid" | "llm")
+Maps GitHub issues to repository source files using tokenization, stack trace extraction, and BM25 ranking.
 """
 import re
 import math
@@ -20,6 +7,7 @@ import json
 import logging
 from abc import ABC, abstractmethod
 from collections import Counter, defaultdict
+from contextlib import nullcontext
 from typing import List, Dict, Any, Set, Tuple, Optional
 from backend.config import settings
 from backend.db import get_db_connection
@@ -418,7 +406,7 @@ class LLMMapper(IssueFileMapper):
     """
 
     def map(self, issue: Dict[str, Any], repo_vocab: List[Dict[str, Any]]) -> List[Mapping]:
-        from backend.clients.groq import GroqClient, GroqClientError
+        from backend.clients.groq import GroqClient
 
         issue_id = issue["id"]
         title = issue.get("title", "") or ""
@@ -619,12 +607,17 @@ def get_mapper() -> IssueFileMapper:
 # DB helpers called from endpoints with feedback incorporation
 # ---------------------------------------------------------------------------
 
-def run_mapping_for_repo(repo_id: int) -> int:
+def run_mapping_for_repo(
+    repo_id: int,
+    issue_ids: Optional[List[int]] = None,
+    conn=None,
+) -> int:
     """
-    Runs configured mapper over all issues for the given repo and persists results.
+    Runs configured mapper over all issues (or a subset of issue_ids) for the given repo
+    and persists results. Shares the caller's DB connection if provided.
     """
-    with get_db_connection() as conn:
-        repo_row = conn.execute(
+    with (nullcontext(conn) if conn is not None else get_db_connection()) as db_conn:
+        repo_row = db_conn.execute(
             "SELECT vocabulary FROM repositories WHERE id = ?", (repo_id,)
         ).fetchone()
         if not repo_row or not repo_row["vocabulary"]:
@@ -632,30 +625,42 @@ def run_mapping_for_repo(repo_id: int) -> int:
             return 0
 
         vocab = json.loads(repo_row["vocabulary"])
-        issue_rows = conn.execute(
-            "SELECT id, number, title, body FROM issues WHERE repo_id = ?", (repo_id,)
-        ).fetchall()
+        if issue_ids is not None:
+            if not issue_ids:
+                return 0
+            placeholders = ",".join("?" for _ in issue_ids)
+            issue_rows = db_conn.execute(
+                f"SELECT id, number, title, body FROM issues WHERE repo_id = ? AND id IN ({placeholders})",
+                (repo_id, *issue_ids),
+            ).fetchall()
+        else:
+            issue_rows = db_conn.execute(
+                "SELECT id, number, title, body FROM issues WHERE repo_id = ?", (repo_id,)
+            ).fetchall()
 
-    if not issue_rows:
-        return 0
+        if not issue_rows:
+            return 0
 
-    mapper = get_mapper()
-    all_mapping_tuples = []
-    file_hit_counts: Dict[str, int] = defaultdict(int)
+        mapper = get_mapper()
+        all_mapping_tuples = []
 
-    for row in issue_rows:
-        issue = dict(row)
-        mappings = mapper.map(issue, vocab)
-        for m in mappings:
-            all_mapping_tuples.append((
-                repo_id, m.issue_id, m.file_path, m.confidence, m.matched_term[:250]
-            ))
-            file_hit_counts[m.file_path] += 1
+        for row in issue_rows:
+            issue = dict(row)
+            mappings = mapper.map(issue, vocab)
+            for m in mappings:
+                all_mapping_tuples.append((
+                    repo_id, m.issue_id, m.file_path, m.confidence, m.matched_term[:250]
+                ))
 
-    with get_db_connection() as conn:
-        cursor = conn.cursor()
-        cursor.execute("DELETE FROM mappings WHERE repo_id = ?", (repo_id,))
-        cursor.execute("UPDATE files SET open_issue_count = 0 WHERE repo_id = ?", (repo_id,))
+        cursor = db_conn.cursor()
+        if issue_ids is not None:
+            placeholders = ",".join("?" for _ in issue_ids)
+            cursor.execute(
+                f"DELETE FROM mappings WHERE repo_id = ? AND issue_id IN ({placeholders})",
+                (repo_id, *issue_ids),
+            )
+        else:
+            cursor.execute("DELETE FROM mappings WHERE repo_id = ?", (repo_id,))
 
         if all_mapping_tuples:
             cursor.executemany(
@@ -665,14 +670,20 @@ def run_mapping_for_repo(repo_id: int) -> int:
                 ON CONFLICT (repo_id, issue_id, file_path) DO UPDATE
                 SET confidence = excluded.confidence, matched_term = excluded.matched_term
                 """,
-                all_mapping_tuples
+                all_mapping_tuples,
             )
 
-        if file_hit_counts:
-            count_tuples = [(cnt, repo_id, path) for path, cnt in file_hit_counts.items()]
+        # Recompute per-file open_issue_count accurately across all mappings for this repo
+        cursor.execute("UPDATE files SET open_issue_count = 0 WHERE repo_id = ?", (repo_id,))
+        hit_rows = cursor.execute(
+            "SELECT file_path, COUNT(*) AS cnt FROM mappings WHERE repo_id = ? GROUP BY file_path",
+            (repo_id,),
+        ).fetchall()
+        if hit_rows:
+            count_tuples = [(int(r["cnt"]), repo_id, r["file_path"]) for r in hit_rows]
             cursor.executemany(
-                "UPDATE files SET open_issue_count = open_issue_count + ? WHERE repo_id = ? AND path = ?",
-                count_tuples
+                "UPDATE files SET open_issue_count = ? WHERE repo_id = ? AND path = ?",
+                count_tuples,
             )
 
     logger.info(f"Created {len(all_mapping_tuples)} mappings for repo {repo_id}.")

@@ -1,12 +1,8 @@
 """
-Groq API Client (PRD Section 6.1)
-===================================
-Thin wrapper over Groq's chat completions API.
-All untrusted content is delimited as DATA in the prompt (7.3).
+Thin wrapper over Groq's chat completions API; untrusted repo text is wrapped as DATA in prompts.
 """
 import logging
 import requests
-from typing import Optional
 from backend.config import settings
 
 logger = logging.getLogger("gsoc_buddy.groq_client")

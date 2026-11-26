@@ -1,6 +1,9 @@
+"""
+Parses CONTRIBUTING.md for a repository into a short contributor checklist.
+"""
 import html
 import re
-from typing import Dict, List, Any
+from typing import Dict, Any
 from backend.db import get_db_connection
 
 # Keyword regex for extracting rule-based bullet points from CONTRIBUTING.md

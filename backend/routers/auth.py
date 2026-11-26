@@ -1,6 +1,5 @@
 """
-Authentication router for GSoC Buddy API (PRD Section 7 & 7.1).
-Provides canonical GitHub OAuth login/callback routes, session inspection, and development mock login.
+Authentication router: handles GitHub OAuth login/callback, session checks, and dev mock login.
 """
 import datetime
 import logging

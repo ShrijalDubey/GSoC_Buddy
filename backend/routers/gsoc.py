@@ -1,6 +1,5 @@
 """
-GSoC Organizations router for GSoC Buddy API (PRD F2, Section 8).
-Serves pre-cached slim list for org browsing and detailed history on slug lookup.
+GSoC Organizations router: serves cached org list for browsing and detailed history on slug lookup.
 """
 import json
 import logging

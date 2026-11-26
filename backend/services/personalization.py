@@ -1,3 +1,6 @@
+"""
+Builds a contributor skill profile from GitHub repos and scores issues/orgs for personal fit.
+"""
 import re
 import json
 import logging

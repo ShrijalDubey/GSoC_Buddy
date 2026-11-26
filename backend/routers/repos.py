@@ -1,24 +1,30 @@
 """
 Repositories router for GSoC Buddy API.
-Handles repository ingestion, dependency graph retrieval, cached layouts, whole-repo briefings, and health auditing.
+Handles repo ingestion, incremental issue sync, dependency graph data, briefings, and health metrics.
 """
 import logging
-from typing import Optional
+import threading
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from backend.clients.github import GitHubRateLimitError
+from backend.config import settings
 from backend.db import get_db_connection
-from backend.security.session import get_session_user_id, require_auth
+from backend.security.session import require_auth
 
 logger = logging.getLogger("gsoc_buddy.repos")
 
 router = APIRouter(prefix="/api/repos", tags=["repos"])
 
-# In-memory progress tracker for repo ingestion
-# Key: repo_url (string) -> Value: dict(stage=string, progress=int, error=str, repo_id=int)
-ingestion_status = {}
+# In-memory progress trackers for background ingestion and per-repo issue sync
+ingestion_status: Dict[str, Dict[str, Any]] = {}
+sync_status: Dict[int, Dict[str, Any]] = {}
+_active_sync_repos: set[int] = set()
+_sync_lock = threading.Lock()
 
 
 class RepoIngestRequest(BaseModel):
@@ -34,33 +40,70 @@ class ExplainRepoRequest(BaseModel):
     force_refresh: bool = False
 
 
+def _should_sync(ingested_at: str) -> bool:
+    """Returns True when the elapsed time since ingested_at meets SYNC_INTERVAL_MINUTES."""
+    if not ingested_at:
+        return True
+    try:
+        last_dt = datetime.fromisoformat(ingested_at.replace("Z", "+00:00"))
+        if last_dt.tzinfo is None:
+            last_dt = last_dt.replace(tzinfo=timezone.utc)
+        elapsed = datetime.now(timezone.utc) - last_dt
+        return elapsed >= timedelta(minutes=settings.sync_interval_minutes)
+    except Exception:
+        return True
+
+
 def run_ingestion_background(url: str, force_refresh: bool):
-    from backend.services.graph_builder import build_dependency_graph
     from backend.services.ingestion import ingest_repository
-    from backend.services.mapper import run_mapping_for_repo
-    from backend.services.signals import compute_and_persist_signals
+
+    def _progress(stage: str, progress: int):
+        ingestion_status[url] = {"stage": stage, "progress": progress, "error": None, "repo_id": None}
 
     try:
         logger.info(f"Background task: starting ingestion for {url}")
-        ingestion_status[url] = {"stage": "fetching_metadata", "progress": 15, "error": None, "repo_id": None}
-        ingestion_status[url] = {"stage": "downloading_contents", "progress": 40, "error": None, "repo_id": None}
-        repo = ingest_repository(url, force_refresh=force_refresh)
-
-        ingestion_status[url] = {"stage": "building_graph", "progress": 70, "error": None, "repo_id": repo.id}
-        build_dependency_graph(repo.id)
-
-        ingestion_status[url] = {"stage": "mapping_issues", "progress": 85, "error": None, "repo_id": repo.id}
-        run_mapping_for_repo(repo.id)
-
-        ingestion_status[url] = {"stage": "calculating_signals", "progress": 95, "error": None, "repo_id": repo.id}
-        compute_and_persist_signals(repo.id)
-
+        _progress("fetching_metadata", 10)
+        repo = ingest_repository(url, force_refresh=force_refresh, progress_cb=_progress)
         ingestion_status[url] = {"stage": "completed", "progress": 100, "error": None, "repo_id": repo.id}
         logger.info(f"Background task: completed ingestion for {url}")
-
     except Exception as e:
         logger.error(f"Background ingestion failed for {url}: {e}", exc_info=True)
         ingestion_status[url] = {"stage": "failed", "progress": 100, "error": str(e), "repo_id": None}
+
+
+def run_sync_background(repo_id: int):
+    from backend.services.ingestion import sync_repository_issues
+
+    try:
+        logger.info(f"Background task: starting issue sync for repo ID {repo_id}")
+        summary = sync_repository_issues(repo_id)
+        sync_status[repo_id] = {"stage": "completed", "error": None, "summary": summary}
+        logger.info(f"Background task: completed issue sync for repo ID {repo_id}: {summary}")
+    except GitHubRateLimitError as e:
+        logger.warning(f"Background sync rate-limited for repo ID {repo_id}: {e}")
+        sync_status[repo_id] = {
+            "stage": "failed",
+            "error": str(e),
+            "reset_time": e.reset_time,
+            "summary": None,
+        }
+    except Exception as e:
+        logger.error(f"Background sync failed for repo ID {repo_id}: {e}", exc_info=True)
+        sync_status[repo_id] = {"stage": "failed", "error": str(e), "summary": None}
+    finally:
+        with _sync_lock:
+            _active_sync_repos.discard(repo_id)
+
+
+def try_start_sync(repo_id: int, background_tasks: BackgroundTasks) -> bool:
+    """Acquires per-repo sync lock and queues background sync; returns False if already running."""
+    with _sync_lock:
+        if repo_id in _active_sync_repos:
+            return False
+        _active_sync_repos.add(repo_id)
+        sync_status[repo_id] = {"stage": "syncing", "error": None, "summary": None}
+    background_tasks.add_task(run_sync_background, repo_id)
+    return True
 
 
 @router.post("")
@@ -70,8 +113,8 @@ def ingest_repo_endpoint(
     user_id: int = Depends(require_auth),
 ):
     """
-    Endpoint to trigger repository ingestion and caching.
-    Requires authentication.
+    Triggers repository ingestion, or returns cached repo immediately and schedules
+    a light background issue sync when SYNC_INTERVAL_MINUTES has elapsed.
     """
     from backend.services.ingestion import get_cached_repository, parse_github_url
 
@@ -84,6 +127,12 @@ def ingest_repo_endpoint(
         cached = get_cached_repository(owner, repo_name)
         if cached:
             logger.info(f"Repository {owner}/{repo_name} found in cache. Returning immediately.")
+            sync_started = False
+            if _should_sync(cached.get("ingested_at")):
+                sync_started = try_start_sync(cached["id"], background_tasks)
+            with _sync_lock:
+                sync_running = cached["id"] in _active_sync_repos
+
             ingestion_status[payload.url] = {
                 "stage": "completed",
                 "progress": 100,
@@ -96,6 +145,10 @@ def ingest_repo_endpoint(
                 "repo": cached["repo"],
                 "ingested_at": cached["ingested_at"],
                 "default_branch": cached["default_branch"] or "main",
+                "open_issue_count": cached["open_issue_count"],
+                "issues_truncated": cached["issues_truncated"],
+                "sync_started": sync_started,
+                "sync_running": sync_running,
                 "health": {
                     "median_first_response_hours": cached["median_first_response_hours"],
                     "merge_rate": cached["merge_rate"],
@@ -123,11 +176,33 @@ def ingest_repo_endpoint(
     )
 
 
+@router.post("/{id}/sync")
+def sync_repo_endpoint(
+    id: int,
+    background_tasks: BackgroundTasks,
+    user_id: int = Depends(require_auth),
+):
+    """Triggers a background incremental issue sync for an ingested repository."""
+    with get_db_connection() as conn:
+        repo = conn.execute("SELECT id FROM repositories WHERE id = ?", (id,)).fetchone()
+        if not repo:
+            raise HTTPException(status_code=404, detail="Repository not found")
+
+    started = try_start_sync(id, background_tasks)
+    if not started:
+        return {"status": "already_running", "message": "sync already running", "repo_id": id}
+    return {"status": "syncing", "repo_id": id}
+
+
+@router.get("/{id}/sync/status")
+def get_sync_status_endpoint(id: int):
+    """Returns the latest background issue sync status for a repository."""
+    return sync_status.get(id, {"stage": "idle", "error": None, "summary": None})
+
+
 @router.get("/ingest/status")
 def get_ingest_status_endpoint(url: str):
-    """
-    Check the current ingestion status of a repository by its URL.
-    """
+    """Check the current ingestion status of a repository by its URL."""
     status = ingestion_status.get(url)
     if not status:
         from backend.services.ingestion import get_cached_repository, parse_github_url
@@ -154,10 +229,7 @@ def get_ingest_status_endpoint(url: str):
 
 @router.get("/{id}/graph")
 def get_repo_graph_endpoint(id: int):
-    """
-    Returns the dependency graph (nodes and edges) for a given repository.
-    Includes fan_in, fan_out, commit_churn, last_commit, and cached node positions.
-    """
+    """Returns stored file nodes (with centrality) and dependency edges for a repository."""
     logger.info(f"Received request for repository graph (ID: {id})")
 
     with get_db_connection() as conn:
@@ -203,10 +275,7 @@ def save_graph_positions_endpoint(
     payload: GraphPositionsRequest,
     user_id: int = Depends(require_auth),
 ):
-    """
-    Caches node x/y positions for a repo so the graph reopens in a stable layout.
-    Auth required.
-    """
+    """Caches node x/y positions for a repo."""
     with get_db_connection() as conn:
         for path, pos in payload.positions.items():
             conn.execute(
@@ -223,10 +292,7 @@ def explain_repo_endpoint(
     payload: ExplainRepoRequest = ExplainRepoRequest(),
     user_id: int = Depends(require_auth),
 ):
-    """
-    Generates or returns a cached whole-repo AI briefing.
-    Auth required.
-    """
+    """Generates or returns a cached whole-repo AI briefing."""
     with get_db_connection() as conn:
         repo = conn.execute("SELECT id FROM repositories WHERE id = ?", (id,)).fetchone()
         if not repo:
@@ -246,9 +312,7 @@ def explain_repo_endpoint(
 
 @router.get("/{id}/health")
 def get_repo_health_endpoint(id: int):
-    """
-    Returns repository guideline checklist, documentation audit, and accurate health & responsiveness signals.
-    """
+    """Returns repository guideline checklist, documentation audit, and real responsiveness signals (or null)."""
     logger.info(f"Received request for repository health signals (ID: {id})")
 
     with get_db_connection() as conn:
@@ -261,7 +325,7 @@ def get_repo_health_endpoint(id: int):
 
         issue_stats = conn.execute(
             """
-            SELECT 
+            SELECT
                 COUNT(*) as total_issues,
                 AVG(comment_count) as avg_comments,
                 SUM(CASE WHEN difficulty = 'easy' OR labels LIKE '%good first issue%' OR labels LIKE '%beginner%' OR labels LIKE '%easy%' THEN 1 ELSE 0 END) as easy_issues
@@ -304,18 +368,9 @@ def get_repo_health_endpoint(id: int):
     else:
         health_grade = "Needs Setup"
 
+    # Never fabricate responsiveness values: return NULL when real metrics could not be computed
     resp_hours = repo["median_first_response_hours"]
-    if resp_hours is None:
-        if avg_comments >= 3.0:
-            resp_hours = 18
-        elif avg_comments >= 1.5:
-            resp_hours = 36
-        else:
-            resp_hours = 72
-
     merge_rate = repo["merge_rate"]
-    if merge_rate is None:
-        merge_rate = 0.82 if health_score >= 70 else 0.65
 
     breakdown = [
         {"category": "Documentation & Guidelines", "score": doc_score, "max": 40, "status": "Complete" if doc_score >= 30 else "Partial"},

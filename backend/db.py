@@ -179,7 +179,7 @@ class DBUserProfile(Base):
 
 
 class DBIssueClaim(Base):
-    """Tracks which user has claimed which issue (Phase 6 contributor workflow)."""
+    """Tracks which user has claimed which issue."""
     __tablename__ = 'issue_claims'
     
     issue_id = Column(BigInteger, nullable=False)
@@ -204,7 +204,7 @@ class DBIssueDifficultyFeedback(Base):
 
 
 class DBBeginnerIssueFeedback(Base):
-    """Stores thumbs up/down and 'I solved this' feedback on beginner issue picks (PRD F9)."""
+    """Stores thumbs up/down and 'I solved this' feedback on beginner issue picks."""
     __tablename__ = 'beginner_issue_feedback'
 
     id = Column(Integer, primary_key=True, autoincrement=True)

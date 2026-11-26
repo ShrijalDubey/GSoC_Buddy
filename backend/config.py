@@ -1,4 +1,3 @@
-import os
 from pathlib import Path
 from typing import List
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -28,6 +27,8 @@ class Settings(BaseSettings):
     max_repo_files: int = Field(default=2000, validation_alias=AliasChoices("GSOC_BUDDY_MAX_REPO_FILES", "MAX_REPO_FILES"))
     max_content_files: int = Field(default=150, validation_alias=AliasChoices("GSOC_BUDDY_MAX_CONTENT_FILES", "MAX_CONTENT_FILES"))
     max_file_content_bytes: int = Field(default=60000, validation_alias=AliasChoices("GSOC_BUDDY_MAX_FILE_CONTENT_BYTES", "MAX_FILE_CONTENT_BYTES"))
+    max_issues_per_repo: int = Field(default=3000, validation_alias=AliasChoices("GSOC_BUDDY_MAX_ISSUES_PER_REPO", "MAX_ISSUES_PER_REPO"))
+    sync_interval_minutes: int = Field(default=360, validation_alias=AliasChoices("GSOC_BUDDY_SYNC_INTERVAL_MINUTES", "SYNC_INTERVAL_MINUTES"))
     database_url: str = Field(default="postgresql://postgres:postgres@localhost:5432/gsoc_buddy", validation_alias=AliasChoices("GSOC_BUDDY_DATABASE_URL", "DATABASE_URL"))
     github_client_id: str = Field(default="", validation_alias=AliasChoices("GSOC_BUDDY_GITHUB_CLIENT_ID", "GITHUB_CLIENT_ID"))
     github_client_secret: str = Field(default="", validation_alias=AliasChoices("GSOC_BUDDY_GITHUB_CLIENT_SECRET", "GITHUB_CLIENT_SECRET"))

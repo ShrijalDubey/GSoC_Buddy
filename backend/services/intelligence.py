@@ -1,15 +1,9 @@
 """
-Issue Intelligence Service (Phase 5)
-=====================================
-Provides:
-  - Auto-grouping: good-first-issue / stale / needs-triage
-  - Duplicate detection via Jaccard similarity on mapped file paths
-  - Time-to-first-PR estimate from historical data and signals
+Issue intelligence: groups issues (good-first-issue, stale, needs-triage), finds duplicates, and estimates time to first PR.
 """
 import logging
 from datetime import datetime, timezone
 from typing import List, Dict, Any, Optional
-from backend.db import get_db_connection
 
 logger = logging.getLogger("gsoc_buddy.intelligence")
 
@@ -131,7 +125,7 @@ def estimate_time_to_first_pr(issue: Dict[str, Any], repo_stats: Dict[str, Any])
     """
     confidence = issue.get("first_pr_confidence") or 0.0
     difficulty = issue.get("difficulty") or "medium"
-    median_response_h = repo_stats.get("median_first_response_hours") or 0
+    median_response_h = repo_stats.get("median_first_response_hours")
 
     # Base days by difficulty
     base_days = {"easy": 3, "medium": 10, "hard": 25}.get(difficulty, 10)
@@ -140,11 +134,12 @@ def estimate_time_to_first_pr(issue: Dict[str, Any], repo_stats: Dict[str, Any])
     confidence_factor = 1.0 - (confidence * 0.5)  # 0.5 to 1.0 multiplier
     adjusted_days = base_days * confidence_factor
 
-    # Add repo response latency factor (if repo is slow to respond, PRs take longer)
-    if median_response_h > 72:  # > 3 days
-        adjusted_days *= 1.3
-    elif median_response_h < 12:
-        adjusted_days *= 0.85
+    # Add repo response latency factor only when real response time data is available
+    if median_response_h is not None:
+        if median_response_h > 72:  # > 3 days
+            adjusted_days *= 1.3
+        elif median_response_h < 12:
+            adjusted_days *= 0.85
 
     days = round(adjusted_days)
 

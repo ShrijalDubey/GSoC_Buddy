@@ -97,7 +97,7 @@ def get_repo_issues_endpoint(id: int, request: Request):
             iss["personalized_score"] = iss.get("first_pr_confidence", 0.0)
             iss["match_reasons"] = []
 
-    # Phase 5: Issue intelligence enrichment (groups, ttfpr, duplicates)
+    # Enrich issues with group tags, time-to-first-PR, and duplicate detection
     try:
         from backend.services.intelligence import enrich_issues_with_intelligence
         with get_db_connection() as conn:
@@ -308,10 +308,8 @@ def get_beginner_issues_endpoint(
     user_id: int = Depends(require_auth),
 ):
     """
-    PRD F9: Beginner Issue Finder.
-    Scans open issues with hard disqualification filters, rule-based beginner scoring,
-    and returns top 5 actionable picks with explanation reasons and likely BM25 file mappings.
-    Auth required.
+    Scans open issues, filters out claimed/stale ones, and returns the top beginner picks
+    with explanation reasons and likely BM25 file mappings. Auth required.
     """
     from backend.services.beginner_issues import find_beginner_issues
 

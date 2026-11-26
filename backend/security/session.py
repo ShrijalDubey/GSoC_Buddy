@@ -3,7 +3,7 @@ import time
 import hmac
 import hashlib
 import base64
-from fastapi import Request, Response, HTTPException, Depends
+from fastapi import Request, Response, HTTPException
 from backend.config import settings
 
 COOKIE_NAME = "gsoc_buddy_session"

@@ -1,9 +1,5 @@
 """
-Repo Explain Service
-=====================
-Generates a whole-repository briefing: what the project does, how issues are
-triaged/mapped, what knowledge level is needed to contribute, and the
-language/module mix. Reuses the sandboxed-prompt pattern from explain.py.
+Generates a plain-English overview of a repository (purpose, tech stack, and entry points) using Groq.
 """
 import json
 import logging

@@ -1,12 +1,10 @@
 """
-Export router for GSoC Buddy API (PRD F7, Section 7).
-Supports AI-consumable codebase exports, expiring share links, and student shortlist exports.
+Export router: generates JSON/HTML repo context exports and student shortlist exports.
 """
-import json
 import logging
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import HTMLResponse, PlainTextResponse
 
 from backend.db import get_db_connection
@@ -88,9 +86,7 @@ def export_user_shortlist_endpoint(
     format: str = "json",
     user_id: int = Depends(require_auth),
 ):
-    """
-    PRD F7: Export a student's shortlist (claims, profile, history) as JSON or Markdown for proposals.
-    """
+    """Export a user's claimed issues, profile, and repo history as JSON or Markdown."""
     if format not in ("json", "md"):
         raise HTTPException(status_code=400, detail="format must be 'json' or 'md'")
 

@@ -1,12 +1,11 @@
 """
-Simple in-memory per-IP rate limiting (PRD Section 7.5).
+Simple in-memory per-IP rate limiting.
 
 Security notes:
-  - S1: `now` is assigned at the top of dispatch() so the eviction block never
-        raises UnboundLocalError, even when the hits table exceeds 2000 entries.
-  - S3: X-Forwarded-For is only trusted when the request comes from a configured
-        proxy IP list (TRUSTED_PROXY_IPS env var). Otherwise the socket address
-        is used directly, so limits cannot be bypassed with a spoofed header.
+  - `now` is assigned at the top of dispatch() so the eviction block never
+    raises UnboundLocalError, even when the hits table exceeds 2000 entries.
+  - X-Forwarded-For is only trusted when the request comes from a configured
+    proxy IP list (TRUSTED_PROXY_IPS). Otherwise the socket address is used directly.
 """
 import os
 import time

@@ -1,16 +1,10 @@
 """
-Explain Service (PRD Section 5.7)
-===================================
-Generates LLM summaries of issues using Groq.
-
-Security (7.3):
-  - Issue title/body are UNTRUSTED user content and are wrapped with clear delimiters.
-  - The system prompt explicitly instructs the model to SUMMARIZE ONLY.
-  - The response is validated: we check it is a text summary, not an echoed instruction.
+Generates LLM summaries of GitHub issues using Groq.
+Issue titles and bodies are untrusted user content, so they are delimited as DATA in prompts.
 """
 import json
 import logging
-from typing import Optional, List, Dict
+from typing import Optional, List
 from backend.db import get_db_connection
 from backend.clients.groq import GroqClient, GroqClientError
 

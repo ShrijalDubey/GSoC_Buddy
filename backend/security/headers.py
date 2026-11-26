@@ -1,5 +1,5 @@
 """
-Security response headers (PRD Section 7.6).
+Security response headers middleware.
 """
 from starlette.middleware.base import BaseHTTPMiddleware
 

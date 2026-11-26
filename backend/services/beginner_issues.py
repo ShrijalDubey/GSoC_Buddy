@@ -1,12 +1,6 @@
 """
-Beginner Issue Finder Service (PRD Section 5 F9).
-=================================================
-Pipeline:
-  1. Fetch open issues + repo responsiveness signals.
-  2. Hard filters: drop assigned, linked PRs, claim comments, locked, stale, empty body, bots.
-  3. Transparent rule-based scoring (difficulty, good first issue, issue clarity, localized mapper, repo responsiveness).
-  4. Live re-check on top picks before returning.
-  5. Return top 5 with score, difficulty, 2-3 reasons, and likely files from BM25 mapper.
+Finds beginner-friendly issues in a repository by filtering out claimed/bot/stale issues
+and scoring the rest by difficulty, clarity, file matches, and repo responsiveness.
 """
 import json
 import logging
@@ -142,11 +136,7 @@ def is_stale_or_locked(issue: Dict[str, Any]) -> bool:
 
 
 def hard_filters_pass(issue: Dict[str, Any]) -> Tuple[bool, Optional[str]]:
-    """
-    Executes hard rules (PRD F9 step 2).
-    Returns (True, None) if issue qualifies for beginner consideration,
-    or (False, rejection_reason).
-    """
+    """Returns (True, None) if issue passes hard disqualification rules, or (False, reason)."""
     if is_bot_issue(issue):
         return False, "Created by bot"
 
@@ -172,8 +162,7 @@ def score_beginner_issue(
     mapped_files: List[Dict[str, Any]],
 ) -> Tuple[float, str, List[str]]:
     """
-    PRD F9 step 3: Transparent rule-based beginner score.
-    Returns: (score [0-100], difficulty ['easy'|'medium'|'hard'], reasons [list of 2-3 strings])
+    Rule-based beginner score: returns (score [0-100], difficulty, list of 2-3 reasons).
     """
     reasons = []
     total_score = 0.0
@@ -251,10 +240,7 @@ def score_beginner_issue(
 
 
 def live_recheck_issue(client: GitHubClient, owner: str, repo: str, issue_number: int) -> bool:
-    """
-    PRD F9 step 4: Live re-check the top candidates right before display.
-    Ensures cached issue was not recently assigned or claimed.
-    """
+    """Live-checks top candidates on GitHub so recently assigned or closed issues are skipped."""
     try:
         live_data = client._request("GET", f"repos/{owner}/{repo}/issues/{issue_number}")
         if not live_data or not isinstance(live_data, dict):
@@ -292,8 +278,8 @@ def find_beginner_issues(
 
     repo_id = repo_row["id"] if repo_row else None
     repo_stats = {
-        "median_first_response_hours": repo_row["median_first_response_hours"] if repo_row else 24.0,
-        "merge_rate": repo_row["merge_rate"] if repo_row else 0.75,
+        "median_first_response_hours": repo_row["median_first_response_hours"] if repo_row else None,
+        "merge_rate": repo_row["merge_rate"] if repo_row else None,
     }
 
     issues_to_process = []
@@ -308,7 +294,8 @@ def find_beginner_issues(
     else:
         # Fetch from GitHub client
         gh = GitHubClient()
-        raw_issues = gh.list_issues(owner, repo_name, max_issues=200)
+        raw_res = gh.list_issues(owner, repo_name, max_issues=200)
+        raw_issues = raw_res["issues"] if isinstance(raw_res, dict) else raw_res
         for item in raw_issues:
             if item.get("pull_request"):
                 continue

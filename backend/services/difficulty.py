@@ -1,12 +1,7 @@
 """
-Difficulty Scoring Service (v2)
-================================
-Multi-factor, explainable difficulty scoring for GitHub issues.
-Implements Phase 0 (text heuristics, keywords, label hierarchy, comment capping)
-and Phase 1 (code-level complexity from mapped files and dependency graph).
+Scores GitHub issue difficulty using labels, text keywords, comment count, and mapped code complexity.
 """
 import re
-import json
 import logging
 from dataclasses import dataclass, field
 from typing import List, Dict, Any, Optional
@@ -153,6 +148,22 @@ def score_issue_v2(
     # Check unclear flag: short body means unclear/needs triage, NOT inherently hard
     is_unclear = raw_body_len < 150
 
+    # Body quality signals: reproduction steps or code blocks make an issue much easier to act on
+    has_code_block = bool(
+        body and ("```" in body or re.search(r'File\s+"[^"]+",\s+line\s+\d+|\btraceback\b', body, re.IGNORECASE))
+    )
+    has_repro = bool(
+        body and re.search(
+            r"\b(steps to reproduce|how to reproduce|expected behavior|actual behavior|reproduction|expected:|actual:)\b",
+            body,
+            re.IGNORECASE,
+        )
+    )
+    if has_repro:
+        reasons.append("body has reproduction steps")
+    elif has_code_block:
+        reasons.append("body includes code/stack trace")
+
     # 1. Label hierarchy
     easy_matched = normalized_labels & EASY_LABELS
     hard_matched = normalized_labels & HARD_LABELS
@@ -219,40 +230,47 @@ def score_issue_v2(
         score += 1.0
         reasons.append("detailed specification (+1)")
 
-    # 5. Code-level signals (Phase 1: when file mapping context is available)
-    confidence = 0.5
+    # 5. Code-level signals when file mapping context is available (+1/+2 per complexity factor)
+    confidence = 0.5  # Baseline confidence when only issue text/labels are available
     if file_ctx:
-        confidence = 0.75
         n_files = file_ctx.get("n_files", 0)
-        if n_files >= 4:
-            score += 2.0
-            reasons.append(f"{n_files} mapped files (+2)")
-        elif n_files >= 2:
-            score += 1.0
-            reasons.append(f"{n_files} mapped files (+1)")
+        if n_files == 0:
+            # Unmapped issues rely on text heuristics only, so mark them lower confidence
+            confidence = 0.35
+            reasons.append("no mapped files (text-only)")
+        else:
+            confidence = 0.75  # Higher confidence once mapped files and centrality are known
+            if n_files >= 4:
+                score += 2.0
+                reasons.append(f"{n_files} mapped files (+2)")
+            elif n_files >= 2:
+                score += 1.0
+                reasons.append(f"{n_files} mapped files (+1)")
 
-        n_modules = file_ctx.get("n_modules", 0)
-        if n_modules >= 3:
-            score += 2.0
-            reasons.append(f"spans {n_modules} modules (+2)")
+            n_modules = file_ctx.get("n_modules", 0)
+            if n_modules >= 3:
+                score += 2.0
+                reasons.append(f"spans {n_modules} modules (+2)")
 
-        avg_centrality = float(file_ctx.get("avg_centrality", 0.0) or 0.0)
-        if avg_centrality > 0.5:
-            score += 2.0
-            reasons.append("touches highly central files (+2)")
-        elif avg_centrality > 0.25:
-            score += 1.0
-            reasons.append("touches central files (+1)")
+            avg_centrality = float(file_ctx.get("avg_centrality", 0.0) or 0.0)
+            if avg_centrality > 0.5:
+                score += 2.0
+                reasons.append("touches highly central files (+2)")
+            elif avg_centrality > 0.25:
+                score += 1.0
+                reasons.append("touches central files (+1)")
 
-        max_loc = int(file_ctx.get("max_loc", 0) or 0)
-        if max_loc > 800:
-            score += 1.0
-            reasons.append(f"large file involved ({max_loc} loc) (+1)")
+            max_loc = int(file_ctx.get("max_loc", 0) or 0)
+            if max_loc > 800:
+                score += 1.0
+                reasons.append(f"large file involved ({max_loc} loc) (+1)")
 
-        avg_conf = float(file_ctx.get("avg_confidence", 1.0) or 1.0)
-        if avg_conf < 0.3:
-            confidence = 0.45
-            reasons.append("low mapping confidence")
+            avg_conf = float(file_ctx.get("avg_confidence", 1.0) or 1.0)
+            if avg_conf < 0.3:
+                confidence = 0.45
+                reasons.append("low mapping confidence")
+    elif has_repro or has_code_block:
+        confidence = min(0.85, confidence + 0.1)
 
     # Final bucketization
     if score <= EASY_T:
