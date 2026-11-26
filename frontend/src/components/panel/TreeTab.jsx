@@ -50,7 +50,7 @@ function buildTree(nodes) {
   return toSortedArray(root);
 }
 
-function TreeNode({ item, onFocusFile, expandedFolders, toggleExpand, query }) {
+function TreeNode({ item, expandedFolders, toggleExpand, query }) {
   const isExpanded = !!expandedFolders[item.path];
   const hasIssues = item.issueCount > 0;
   const isMatch = query && item.name.toLowerCase().includes(query.toLowerCase());
@@ -82,7 +82,6 @@ function TreeNode({ item, onFocusFile, expandedFolders, toggleExpand, query }) {
               <TreeNode 
                 key={child.path} 
                 item={child} 
-                onFocusFile={onFocusFile} 
                 expandedFolders={expandedFolders} 
                 toggleExpand={toggleExpand}
                 query={query}
@@ -100,7 +99,6 @@ function TreeNode({ item, onFocusFile, expandedFolders, toggleExpand, query }) {
     return (
       <div 
         className={`tree-node tree-file ${isMatch ? "tree-match" : ""} ${hasIssues ? "has-issues" : ""}`}
-        onClick={() => onFocusFile(item.path)}
       >
         <span className="tree-arrow-empty" />
         <span className="tree-icon">
@@ -117,7 +115,7 @@ function TreeNode({ item, onFocusFile, expandedFolders, toggleExpand, query }) {
   }
 }
 
-export default function TreeTab({ graph, onFocusFile }) {
+export default function TreeTab({ graph }) {
   const [query, setQuery] = useState("");
   const [expandedFolders, setExpandedFolders] = useState({ "": true });
 
@@ -182,7 +180,6 @@ export default function TreeTab({ graph, onFocusFile }) {
           <TreeNode 
             key={child.path} 
             item={child} 
-            onFocusFile={onFocusFile} 
             expandedFolders={autoExpanded} 
             toggleExpand={toggleExpand}
             query={query}

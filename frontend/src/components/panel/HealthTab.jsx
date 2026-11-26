@@ -94,7 +94,9 @@ export default function HealthTab({ health, activeRepo }) {
         <div className="health-stat-card">
           <div className="stat-icon-wrap"><Clock size={16} /></div>
           <div className="stat-content">
-            <span className="stat-val">{fmtHours(r.median_first_response_hours)}</span>
+            <span className="stat-val">
+              {r.median_first_response_hours != null ? fmtHours(r.median_first_response_hours) : "Not enough data"}
+            </span>
             <span className="stat-label">Avg First Response</span>
           </div>
         </div>
@@ -102,7 +104,7 @@ export default function HealthTab({ health, activeRepo }) {
         <div className="health-stat-card">
           <div className="stat-icon-wrap"><ShieldCheck size={16} /></div>
           <div className="stat-content">
-            <span className="stat-val">{r.merge_rate != null ? `${Math.round(r.merge_rate * 100)}%` : "—"}</span>
+            <span className="stat-val">{r.merge_rate != null ? `${Math.round(r.merge_rate * 100)}%` : "Not enough data"}</span>
             <span className="stat-label">PR Merge Rate</span>
           </div>
         </div>

@@ -35,7 +35,6 @@ export default function DetailTab({
   busy,
   onExplain,
   onFeedback,
-  onFocusFile,
   activeRepo,
   user,
   onSelectIssue,
@@ -100,10 +99,10 @@ export default function DetailTab({
           className="btn-explain-repo-detail"
           onClick={onExplainRepo}
           disabled={explaining}
-          title="Explain repository architecture, tech stack & entry points with AI"
+          title="Explain repository tech stack & entry points with AI"
         >
           <Sparkles size={12} className={explaining ? "spin-icon" : ""} />
-          <span>{explaining ? "Analyzing..." : "Explain Repo Architecture"}</span>
+          <span>{explaining ? "Analyzing..." : "Explain this repo"}</span>
         </button>
       </div>
     );
@@ -200,7 +199,7 @@ export default function DetailTab({
         </div>
       )}
 
-      {/* ── Phase 6: Contributor workflow ── */}
+      {/* Contributor workflow */}
       <div className="detail-meta-section contributor-row" style={{ marginTop: 14 }}>
 
         {/* Claim button */}
@@ -366,11 +365,6 @@ export default function DetailTab({
                   </div>
                   <div className="fmc-reason">Evidence: <strong>{m.matched_term}</strong></div>
                   <div className="fmc-bar"><div className="fmc-fill" style={{ width: `${c}%` }} /></div>
-                  <div className="fmc-actions">
-                    <button className="focus-btn" onClick={() => onFocusFile(m.file_path)}>
-                      <MapPin size={10} /> Locate on map
-                    </button>
-                  </div>
                 </div>
               );
             })}

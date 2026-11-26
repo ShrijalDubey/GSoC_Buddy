@@ -1,10 +1,11 @@
+// Public landing page introducing GSoC Buddy's issue triage and repo explanation features.
 import { ArrowRight, GitBranch, Map, Sparkles, ShieldCheck, ExternalLink } from "lucide-react";
 import logo from "../assets/logo.png";
 import "../styles/landing.css";
 
 const FEATURES = [
-  { icon: <Map size={20} />, title: "Interactive dependency map", text: "See your whole codebase as a living, force-directed graph — click any file to explore its neighbors." },
-  { icon: <Sparkles size={20} />, title: "AI-mapped issues", text: "Open issues are automatically matched to the files most likely to fix them, ranked by confidence." },
+  { icon: <Map size={20} />, title: "Issue difficulty & fit scoring", text: "See clear difficulty ratings and first-PR confidence scores so you can pick issues matched to your experience." },
+  { icon: <Sparkles size={20} />, title: "AI-mapped issues & repo guide", text: "Open issues are automatically matched to the files most likely to fix them, with plain-English repo explanations." },
   { icon: <ShieldCheck size={20} />, title: "Repo health signals", text: "Response time, merge rate, and setup instructions surface instantly so you know what you're getting into." },
 ];
 
@@ -13,8 +14,8 @@ export default function LandingPage({ onTryItOut }) {
     <div className="landing">
       <header className="landing-nav">
         <div className="landing-brand">
-          <img src={logo} alt="Atlo logo" className="landing-brand-logo" />
-          <span>Atlo</span>
+          <img src={logo} alt="GSoC Buddy logo" className="landing-brand-logo" />
+          <span>GSoC Buddy</span>
         </div>
         <a className="landing-nav-link" href="https://github.com" target="_blank" rel="noreferrer">
           <ExternalLink size={15} /> GitHub
@@ -22,13 +23,13 @@ export default function LandingPage({ onTryItOut }) {
       </header>
 
       <section className="landing-hero">
-        <span className="landing-pill"><GitBranch size={12} /> Open source contribution, mapped out</span>
+        <span className="landing-pill"><GitBranch size={12} /> Open source contribution, simplified</span>
         <h1>
           Find your first PR <span className="accent-text">without the guesswork</span>
         </h1>
         <p className="landing-sub">
-          Atlo turns any GitHub repository into an interactive dependency map, matches open issues
-          to the files that fix them, and shows you exactly where to start contributing.
+          GSoC Buddy scores open issues by difficulty and first-PR confidence, maps them to the
+          exact source files to edit, and explains any repository in seconds.
         </p>
         <div className="landing-cta-row">
           <button className="btn-try" onClick={onTryItOut}>

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { X, Sparkles, Copy, Check, BookOpen, Layers } from "lucide-react";
+import { X, Sparkles, Copy, Check, BookOpen } from "lucide-react";
 
 export default function ExplainRepoModal({ open, loading, text, onClose, activeRepo }) {
   const [copied, setCopied] = useState(false);
@@ -66,7 +66,7 @@ export default function ExplainRepoModal({ open, loading, text, onClose, activeR
           <div className="explain-head-title">
             <span className="explain-icon-badge"><Sparkles size={14} /></span>
             <div>
-              <span className="explain-title-text">Repository Architecture & GSoC Guide</span>
+              <span className="explain-title-text">Explain this repo</span>
               {activeRepo && (
                 <span className="explain-subtitle-text">
                   {activeRepo.owner}/{activeRepo.repo}
@@ -110,7 +110,7 @@ export default function ExplainRepoModal({ open, loading, text, onClose, activeR
           ) : (
             <div className="explain-empty">
               <BookOpen size={24} style={{ color: "var(--gray-400)", marginBottom: 8 }} />
-              <p>No explanation generated yet. Click "Explain Repo" to generate an overview.</p>
+              <p>No explanation generated yet. Click "Explain this repo" to generate an overview.</p>
             </div>
           )}
         </div>

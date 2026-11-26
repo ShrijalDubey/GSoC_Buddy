@@ -5,6 +5,14 @@
 .search-wrap input { padding-left: 34px; width: 100%; box-sizing: border-box; }
 
 .issues-meta { display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--text-muted); }
+.issues-truncated-note {
+  font-size: 11px;
+  color: var(--text-accent);
+  background: var(--gsoc-yellow-tint);
+  border: 1px solid var(--gsoc-yellow-border);
+  border-radius: var(--radius-sm);
+  padding: 4px 8px;
+}
 .issues-selected-hint { color: var(--accent-dark); }
 
 .issue-count-badge {
@@ -102,7 +110,7 @@
   letter-spacing: 0.01em;
 }
 
-/* ── Phase 5: Group filter pills ─────────────────── */
+/* Group filter pills */
 .group-pill-row {
   display: flex;
   flex-wrap: wrap;

@@ -35,7 +35,7 @@ const HOW_TO_STEPS = [
   {
     step: "2",
     title: "Load Any Repository",
-    desc: "Paste any GitHub repo link or pick a quick-load repo to parse syntax trees and build 2D/3D AST dependency maps.",
+    desc: "Paste any GitHub repo link or pick a quick-load repo to analyze files, centrality, and open issues.",
   },
   {
     step: "3",

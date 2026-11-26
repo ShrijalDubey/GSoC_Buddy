@@ -41,19 +41,3 @@ export async function exportContext(repoId, { scope, issueId, format, share }) {
   if (issueId) params.set("issue_id", issueId);
   return api(`/api/repos/${repoId}/export?${params.toString()}`);
 }
-
-export async function getCurrentUser() {
-  try {
-    return await api("/api/auth/me");
-  } catch (e) {
-    return null;
-  }
-}
-
-export async function doMockLogin() {
-  return api("/api/auth/mock-login", { method: "POST" });
-}
-
-export async function doLogout() {
-  return api("/api/auth/logout", { method: "POST" });
-}

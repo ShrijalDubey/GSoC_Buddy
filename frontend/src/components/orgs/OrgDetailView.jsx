@@ -11,8 +11,6 @@ import {
   Calendar,
   FolderGit2,
   Award,
-  Layers,
-  CheckCircle2,
   Search,
   ChevronDown,
   ChevronUp,

@@ -1,7 +1,7 @@
+// Main workspace page: coordinates repo loading, issue triage, GSoC org browsing, and user modals.
 import { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import Header from "../components/layout/Header";
 import LeftPanel from "../components/layout/LeftPanel";
-import RepoGraph2D from "../components/graph/RepoGraph2D";
 import Toast from "../components/ui/Toast";
 import ExplainRepoModal from "../components/ui/ExplainRepoModal";
 import AccountModal from "../components/ui/AccountModal";
@@ -12,12 +12,11 @@ import RepoOverviewView from "../components/views/RepoOverviewView";
 import DetailTab from "../components/panel/DetailTab";
 import { useRepoData } from "../hooks/useRepoData";
 import { usePanelResize } from "../hooks/usePanelResize";
-import { Eye, EyeOff, FolderGit2, FileText, GitFork } from "lucide-react";
+import { FolderGit2, FileText } from "lucide-react";
 import "../styles/panel.css";
 import "../styles/issues.css";
 import "../styles/detail.css";
 import "../styles/health.css";
-import "../styles/loading.css";
 import "../styles/toast.css";
 import "../styles/profile.css";
 import "../styles/onboarding.css";
@@ -45,7 +44,6 @@ export default function AppPage() {
   const [user, setUser] = useState(null);
   const [history, setHistory] = useState([]);
   const [selectedIssue, setSelectedIssue] = useState(null);
-  const [focusedFile, setFocusedFile] = useState(null);
   const [panelOpen, setPanelOpen] = useState(true);
 
   // Main Tabs: "ingest" | "orgs"
@@ -53,14 +51,11 @@ export default function AppPage() {
   // Sub Tabs for Ingest Repo: "load" | "tree" | "issues" | "health"
   const [subTab, setSubTab] = useState("load");
 
-  // Right View Mode in Ingest Tab: "overview" | "detail" | "graph"
+  // Right View Mode in Ingest Tab: "overview" | "detail"
   const [rightViewMode, setRightViewMode] = useState("overview");
 
   // Selected GSoC organization for the big right box
   const [selectedOrg, setSelectedOrg] = useState(null);
-
-  // Graph visibility toggle in the right box
-  const [showGraph, setShowGraph] = useState(true);
 
   // Account modal: null | "claims" | "profile"
   const [accountModal, setAccountModal] = useState(null);
@@ -68,7 +63,6 @@ export default function AppPage() {
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [onboardingCompleted, setOnboardingCompleted] = useState(false);
 
-  const [colorMode, setColorMode] = useState("module");
   const [q, setQ] = useState("");
   const [diff, setDiff] = useState("all");
   const [sort, setSort] = useState("confidence");
@@ -121,11 +115,9 @@ export default function AppPage() {
       if (pRes.ok) {
         const pData = await pRes.json();
         const prefs = pData.preferences || {};
-        if (prefs.colorMode) setColorMode(prefs.colorMode);
         if (prefs.diff) setDiff(prefs.diff);
         if (prefs.sort) setSort(prefs.sort);
-        if (typeof prefs.showGraph === "boolean") setShowGraph(prefs.showGraph);
-        if (prefs.rightViewMode && ["overview", "detail", "graph"].includes(prefs.rightViewMode)) {
+        if (prefs.rightViewMode && ["overview", "detail"].includes(prefs.rightViewMode)) {
           setRightViewMode(prefs.rightViewMode);
         }
       }
@@ -154,10 +146,8 @@ export default function AppPage() {
     (overrides = {}) => {
       if (!user?.id) return;
       const payload = {
-        colorMode,
         diff,
         sort,
-        showGraph,
         rightViewMode,
         ...overrides,
       };
@@ -168,15 +158,10 @@ export default function AppPage() {
         body: JSON.stringify({ preferences: payload }),
       }).catch(() => {});
     },
-    [user, colorMode, diff, sort, showGraph, rightViewMode]
+    [user, diff, sort, rightViewMode]
   );
 
   // Preference handlers
-  const handleColorModeChange = (mode) => {
-    setColorMode(mode);
-    savePreferencesToDb({ colorMode: mode });
-  };
-
   const handleDiffChange = (newDiff) => {
     setDiff(newDiff);
     savePreferencesToDb({ diff: newDiff });
@@ -185,14 +170,6 @@ export default function AppPage() {
   const handleSortChange = (newSort) => {
     setSort(newSort);
     savePreferencesToDb({ sort: newSort });
-  };
-
-  const handleToggleGraph = () => {
-    setShowGraph((prev) => {
-      const next = !prev;
-      savePreferencesToDb({ showGraph: next });
-      return next;
-    });
   };
 
   const handleViewModeChange = (mode) => {
@@ -281,7 +258,7 @@ export default function AppPage() {
   }
   const { panelWidth, startResize } = usePanelResize();
 
-  async function handleIngest(targetUrl = null) {
+  async function handleIngest(targetUrl = null, forceRefresh = false) {
     if (busy === "ingest") {
       flash("A repository is already being loaded in the background. Please wait for it to complete.", "error");
       return;
@@ -300,7 +277,7 @@ export default function AppPage() {
     }
 
     flash("Loading repository in the background... You can explore GSoC orgs while this runs.");
-    const result = await ingest(targetUrl);
+    const result = await ingest(targetUrl, forceRefresh);
 
     // When ingestion completes successfully, snap user back to loaded repo
     if (result?.success) {
@@ -308,7 +285,6 @@ export default function AppPage() {
       setMainTab("ingest");
       setSubTab("issues");
       setRightViewMode("overview");
-      setShowGraph(true);
 
       // Persist history in PostgreSQL and state
       if (user?.id && urlToLoad) {
@@ -385,7 +361,6 @@ export default function AppPage() {
     if (!claim) return;
     setAccountModal(null);
     setMainTab("ingest");
-    setShowGraph(true);
 
     const isCurrent =
       activeRepo &&
@@ -460,14 +435,12 @@ export default function AppPage() {
   function selectIssue(issue) {
     if (!issue) {
       setSelectedIssue(null);
-      setFocusedFile(null);
       if (rightViewMode === "detail") {
         setRightViewMode("overview");
       }
       return;
     }
     setSelectedIssue(issue);
-    setFocusedFile(null);
     setMainTab("ingest");
     setRightViewMode("detail");
   }
@@ -614,6 +587,7 @@ export default function AppPage() {
         issues={issues}
         busy={busy}
         onIngest={() => handleIngest()}
+        onForceRefresh={() => activeRepo && handleIngest(`https://github.com/${activeRepo.owner}/${activeRepo.repo}`, true)}
         filtered={filtered}
         selectedIssue={selectedIssue}
         onSelectIssue={selectIssue}
@@ -631,7 +605,6 @@ export default function AppPage() {
         setGroupFilter={setGroupFilter}
         onExplain={handleExplain}
         onFeedback={feedback}
-        onFocusFile={setFocusedFile}
         health={health}
         history={history}
         onRemoveHistory={handleRemoveHistory}
@@ -684,29 +657,7 @@ export default function AppPage() {
                   <span>Issue Details</span>
                   {selectedIssue && <span className="view-switch-badge">#{selectedIssue.number}</span>}
                 </button>
-
-                <button
-                  type="button"
-                  className={`view-switch-btn ${rightViewMode === "graph" ? "active" : ""}`}
-                  onClick={() => handleViewModeChange("graph")}
-                  title="View 2D interactive architecture dependency graph"
-                >
-                  <GitFork size={16} style={{ transform: "rotate(90deg)" }} />
-                  <span>Architecture Graph</span>
-                </button>
               </div>
-
-              {rightViewMode === "graph" && (
-                <button
-                  type="button"
-                  className={`btn-toggle-graph ${showGraph ? "on" : "off"}`}
-                  onClick={handleToggleGraph}
-                  title={showGraph ? "Turn off graph visualization" : "Turn on graph visualization"}
-                >
-                  {showGraph ? <Eye size={16} /> : <EyeOff size={16} />}
-                  <span>Graph: {showGraph ? "ON" : "OFF"}</span>
-                </button>
-              )}
             </div>
 
             {/* Active Workspace View */}
@@ -717,13 +668,8 @@ export default function AppPage() {
                   graph={graph}
                   issues={issues}
                   health={health}
-                  onOpenGraph={() => setRightViewMode("graph")}
                   onOpenIssues={() => setSubTab("issues")}
                   onExplainRepo={handleExplainRepo}
-                  onFocusFile={(filePath) => {
-                    setFocusedFile(filePath);
-                    setRightViewMode("graph");
-                  }}
                 />
               )}
 
@@ -735,10 +681,6 @@ export default function AppPage() {
                     busy={busy}
                     onExplain={handleExplain}
                     onFeedback={feedback}
-                    onFocusFile={(filePath) => {
-                      setFocusedFile(filePath);
-                      setRightViewMode("graph");
-                    }}
                     activeRepo={activeRepo}
                     user={user}
                     onSelectIssue={selectIssue}
@@ -746,51 +688,6 @@ export default function AppPage() {
                     explaining={busy === "explain-repo"}
                   />
                 </div>
-              )}
-
-              {rightViewMode === "graph" && (
-                <>
-                  {showGraph ? (
-                    <RepoGraph2D
-                      graph={graph}
-                      selectedIssue={selectedIssue}
-                      onSelectIssue={selectIssue}
-                      issues={issues}
-                      focusedFilePath={focusedFile}
-                      activeRepo={activeRepo}
-                      colorMode={colorMode}
-                      onColorModeChange={handleColorModeChange}
-                      darkMode={darkMode}
-                    />
-                  ) : (
-                    <div className="graph-off-view">
-                      <div className="graph-off-card">
-                        <div className="graph-off-icon-wrap">
-                          <EyeOff size={32} />
-                        </div>
-                        <h3 className="graph-off-title">Graph Visualization Paused</h3>
-                        <p className="graph-off-desc">
-                          The 2D repository architecture graph is turned off for a focused, distraction-free view.
-                        </p>
-                        <div className="graph-off-repo-badge">
-                          <span className="repo-name">
-                            {activeRepo.owner}/{activeRepo.repo}
-                          </span>
-                          <span className="repo-stat">{graph.nodes.length} files</span>
-                          <span className="repo-stat">{issues.length} issues</span>
-                        </div>
-                        <button
-                          type="button"
-                          className="btn-graph-turn-on"
-                          onClick={handleToggleGraph}
-                        >
-                          <Eye size={14} />
-                          <span>Turn Graph ON</span>
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </>
               )}
             </div>
           </div>

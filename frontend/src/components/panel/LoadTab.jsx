@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { ArrowRight, GitBranch, Loader2, History, Trash2, ExternalLink, Clock } from "lucide-react";
+import { ArrowRight, GitBranch, Loader2, History, Trash2, Clock, RefreshCw } from "lucide-react";
 import GithubIcon from "../ui/GithubIcon";
 
 export default function LoadTab({ 
-  repoUrl, setRepoUrl, activeRepo, graph, issues, busy, onIngest,
+  repoUrl, setRepoUrl, activeRepo, graph, issues, busy, onIngest, onForceRefresh,
   user, history = [], onRemoveHistory, onSelectHistory, onMockLogin
 }) {
   const [hoveredIndex, setHoveredIndex] = useState(null);
@@ -61,6 +61,24 @@ export default function LoadTab({
                   {graph.nodes.length} files mapped · {issues.length} open issues analyzed
                 </div>
               </div>
+              {onForceRefresh && (
+                <button
+                  type="button"
+                  className="btn-history-load"
+                  onClick={() => {
+                    if (issues.length > 200 && !window.confirm(`Re-ingesting ${issues.length} open issues may take a moment. Refresh now?`)) {
+                      return;
+                    }
+                    onForceRefresh();
+                  }}
+                  disabled={busy === "ingest"}
+                  title="Re-fetch files and all open issues from GitHub"
+                  style={{ display: "inline-flex", alignItems: "center", gap: 4 }}
+                >
+                  <RefreshCw size={12} className={busy === "ingest" ? "spinning" : ""} />
+                  <span>Refresh now</span>
+                </button>
+              )}
               <a 
                 href={`https://github.com/${activeRepo.owner}/${activeRepo.repo}`} 
                 target="_blank" 

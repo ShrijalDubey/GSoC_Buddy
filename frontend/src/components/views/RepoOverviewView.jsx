@@ -1,21 +1,16 @@
 import { useMemo } from "react";
 import {
   FolderGit2,
-  GitBranch,
   ListTodo,
   FileCode,
-  Share2,
   ExternalLink,
   Sparkles,
-  Map,
-  ShieldCheck,
   Layers,
   Heart,
   TrendingUp,
   Award,
   ArrowRight,
   GitFork,
-  FileText,
 } from "lucide-react";
 import GithubIcon from "../ui/GithubIcon";
 
@@ -24,10 +19,8 @@ export default function RepoOverviewView({
   graph,
   issues,
   health,
-  onOpenGraph,
   onOpenIssues,
   onExplainRepo,
-  onFocusFile,
 }) {
   if (!activeRepo) return null;
 
@@ -111,20 +104,11 @@ export default function RepoOverviewView({
           <button
             type="button"
             className="btn-overview-primary"
-            onClick={onOpenGraph}
-          >
-            <GitFork size={15} style={{ transform: "rotate(90deg)" }} />
-            <span>Open Architecture Graph</span>
-            <ArrowRight size={14} />
-          </button>
-
-          <button
-            type="button"
-            className="btn-overview-secondary"
             onClick={onOpenIssues}
           >
             <ListTodo size={14} />
             <span>Browse {issues?.length || 0} Issues</span>
+            <ArrowRight size={14} />
           </button>
 
           {onExplainRepo && (
@@ -134,7 +118,7 @@ export default function RepoOverviewView({
               onClick={onExplainRepo}
             >
               <Sparkles size={14} />
-              <span>AI Architecture Guide</span>
+              <span>Explain this repo</span>
             </button>
           )}
         </div>
@@ -242,10 +226,6 @@ export default function RepoOverviewView({
               <div
                 key={file.id || idx}
                 className="entry-file-card"
-                onClick={() => onFocusFile && onFocusFile(file.id || file.path)}
-                role="button"
-                tabIndex={0}
-                title="Click to locate file in tree & graph"
               >
                 <div className="entry-file-main">
                   <FileCode size={14} className="entry-file-icon" />

@@ -117,6 +117,7 @@ export default function LeftPanel({
                   issues={tabProps.issues}
                   busy={tabProps.busy}
                   onIngest={tabProps.onIngest}
+                  onForceRefresh={tabProps.onForceRefresh}
                   user={user}
                   history={tabProps.history}
                   onRemoveHistory={tabProps.onRemoveHistory}
@@ -127,7 +128,6 @@ export default function LeftPanel({
               {subTab === "tree" && (
                 <TreeTab
                   graph={tabProps.graph}
-                  onFocusFile={tabProps.onFocusFile}
                 />
               )}
               {subTab === "issues" &&

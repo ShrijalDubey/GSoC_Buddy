@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Search, Filter, CircleDot, Clock, Copy, AlertTriangle } from "lucide-react";
+import { Search, Filter, CircleDot, Clock, Copy } from "lucide-react";
 
 const SORT_OPTS = [
   { value: "confidence", label: "Best fit first" },
@@ -93,6 +93,11 @@ export default function IssuesTab({
             </button>
           )}
         </div>
+        {activeRepo?.issues_truncated && (
+          <div className="issues-truncated-note">
+            Showing newest {safeIssues.length} of many open issues.
+          </div>
+        )}
       </div>
 
       <div className="issue-list">

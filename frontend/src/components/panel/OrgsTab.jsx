@@ -2,14 +2,8 @@ import { useState, useMemo, useEffect } from "react";
 import {
   Building2,
   Search,
-  ExternalLink,
-  Sparkles,
-  Compass,
-  FileCode,
-  Tag,
   RefreshCw,
   ChevronRight,
-  Calendar,
   Award,
 } from "lucide-react";
 import SkeletonLoader from "../ui/SkeletonLoader";

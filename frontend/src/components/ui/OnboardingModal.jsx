@@ -9,7 +9,6 @@ import {
   Check,
   ArrowRight,
   ArrowLeft,
-  X,
   Layers,
   Award,
   BookOpen,

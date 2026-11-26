@@ -1,3 +1,4 @@
+// Hook for drag-resizing the left sidebar width.
 import { useState, useCallback } from "react";
 
 export function usePanelResize(initial = 430, min = 360, max = 620) {

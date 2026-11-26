@@ -6,7 +6,6 @@ import {
   GitFork,
   Search,
   Clock,
-  CircleDot,
   RefreshCw,
   Code2,
   Trash2,
