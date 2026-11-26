@@ -1,12 +1,9 @@
 import json
 from pathlib import Path
-import pytest
 from backend.services.mapper import (
     split_identifier,
     tokenize_issue,
     extract_stack_trace_matches,
-    extract_backtick_symbols,
-    combine_evidence,
     is_ignored_file,
     KeywordMapper,
     HybridMapper,

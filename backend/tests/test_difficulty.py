@@ -1,13 +1,9 @@
 import json
-import pytest
 from fastapi.testclient import TestClient
 from backend.services.difficulty import (
     score_issue_v2,
     score_issue,
     _find_keyword_matches,
-    EASY_LABELS,
-    HARD_LABELS,
-    LIGHT_LABELS,
     DifficultyResult,
 )
 from backend.main import app

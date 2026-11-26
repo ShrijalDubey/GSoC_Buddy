@@ -1,8 +1,7 @@
-import json
 import pytest
 from unittest.mock import patch, MagicMock
 from backend.services.explain import _validate_response, _build_delimited_prompt
-from backend.services.repo_explain import _validate as _validate_repo, _build_prompt
+from backend.services.repo_explain import _validate as _validate_repo
 from backend.clients.groq import GroqClient, GroqClientError
 
 

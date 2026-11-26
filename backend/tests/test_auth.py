@@ -4,7 +4,7 @@ from backend.main import app
 client = TestClient(app, follow_redirects=False)
 
 def test_github_callback_endpoint():
-    # Canonical callback path per PRD Section 7
+    # Canonical OAuth callback path
     canonical_ep = "/api/auth/github/callback"
     resp = client.get(f"{canonical_ep}?code=mock_oauth_code_test&iss=https%3A%2F%2Fgithub.com%2Flogin%2Foauth")
     assert resp.status_code == 307, f"Endpoint {canonical_ep} failed with {resp.status_code}"

@@ -1,5 +1,5 @@
 """
-Tests for Phase 2: Beginner Issue Finder (PRD Section 5 F9).
+Tests for the beginner issue finder service and endpoint.
 """
 import pytest
 from fastapi.testclient import TestClient
@@ -230,7 +230,7 @@ def test_beginner_issues_endpoint_success(auth_client, monkeypatch):
     assert len(winner["reasons"]) >= 2
     assert "likely_files" in winner
 
-    # PRD Acceptance Criteria: No assigned or claimed issue appears in results
+    # No assigned or claimed issue should appear in results
     issue_numbers = [i["number"] for i in data["issues"]]
     assert 2 not in issue_numbers, "Claimed issue was not filtered out!"
     assert 3 not in issue_numbers, "Assigned issue was not filtered out!"

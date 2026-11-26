@@ -1,9 +1,9 @@
 import pytest
 import time
 from backend.services.signals import compute_first_pr_confidence, compute_blast_radius
-from backend.services.intelligence import find_duplicate_groups, compute_jaccard
+from backend.services.intelligence import find_duplicate_groups
 from backend.services.personalization import calculate_personalized_score
-from backend.security.session import sign_value, unsign_value, SESSION_MAX_AGE_SECONDS
+from backend.security.session import sign_value, unsign_value
 
 def test_blast_radius_neutral_fallback_when_unmapped():
     # If no files or centrality, returns neutral 0.5 rather than 0.0 free risk bonus

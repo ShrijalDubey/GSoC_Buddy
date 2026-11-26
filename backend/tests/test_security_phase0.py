@@ -1,12 +1,12 @@
 """
-Phase 0 security regression tests (PRD Section 6).
+Security regression tests.
 
 Covers:
-  S1 – RateLimitMiddleware works past 2000 distinct IPs (no UnboundLocalError)
-  S2 – mock-login returns 404 in non-dev mode
-  S3 – X-Forwarded-For spoofing does not bypass rate limits from untrusted IPs
-  S4 – every write route returns 401 for anonymous callers
-  S5 – startup fails on empty or default JWT secret outside development
+  - RateLimitMiddleware works past 2000 distinct IPs (no UnboundLocalError)
+  - mock-login returns 404 in non-dev mode
+  - X-Forwarded-For spoofing does not bypass rate limits from untrusted IPs
+  - every write route returns 401 for anonymous callers
+  - startup fails on empty or default JWT secret outside development
 """
 import importlib
 import os
