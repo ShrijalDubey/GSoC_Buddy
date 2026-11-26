@@ -14,13 +14,13 @@ import logo from "../../assets/logo.png";
 import "../../styles/map.css";
 
 // Lazy-load 3D graph (large bundle)
-const ForceGraph3D = lazy(() => import("react-force-graph-3d"));
+const RepoGraph3D = lazy(() => import("./RepoGraph3D"));
 
 const POSITION_SAVE_DEBOUNCE = 3000; // ms
 
 export default function RepoGraph2D({
   graph, selectedIssue, onSelectIssue, issues, focusedFilePath, activeRepo,
-  colorMode = "module", onColorModeChange,
+  colorMode = "module", onColorModeChange, darkMode = false,
 }) {
   const graphRef = useRef(null);
   const hoveredNodeRef = useRef(null);
@@ -35,10 +35,11 @@ export default function RepoGraph2D({
     height: typeof window !== "undefined" ? window.innerHeight : 800,
   }));
 
-  // GSoC single-mode background surface
-  const bgColor = "#F8F9FA";
+  // Theme-aware background surface
+  const bgColor = darkMode ? "#0F172A" : "#F8F9FA";
 
   const [clickedNode, setClickedNode] = useState(null);
+  const [hoveredNodePath, setHoveredNodePath] = useState(null);
   const [focusMode, setFocusMode] = useState(false);
   const [showMiniMap, setShowMiniMap] = useState(true);
   const [graphMode, setGraphMode] = useState("2d");
@@ -107,8 +108,8 @@ export default function RepoGraph2D({
   const graphData = useMemo(() => {
     const data = buildGraphPayload(graph, highlight, colorMode, issues, clickedNode?.path);
 
-    if (!selectedIssue) {
-      // Use cached positions if available, else stable deterministic layout
+    if (!selectedIssue && graphMode !== "3d") {
+      // Use cached positions if available in 2D, else stable deterministic layout
       data.nodes.forEach((node) => {
         if (node.node_x != null && node.node_y != null) {
           node.fx = node.node_x;
@@ -124,7 +125,7 @@ export default function RepoGraph2D({
         }
       });
     } else {
-      data.nodes.forEach((node) => { node.fx = null; node.fy = null; });
+      data.nodes.forEach((node) => { node.fx = null; node.fy = null; node.fz = null; });
     }
 
     // Search query filtering
@@ -152,7 +153,7 @@ export default function RepoGraph2D({
     }
 
     return data;
-  }, [graph, highlight, colorMode, searchQuery, focusMode, hasIssueSelection, selectedIssue, issues, clickedNode]);
+  }, [graph, highlight, colorMode, searchQuery, focusMode, hasIssueSelection, selectedIssue, issues, clickedNode, graphMode]);
 
   // Dynamic legend items
   const dynamicLegendItems = useMemo(
@@ -163,8 +164,8 @@ export default function RepoGraph2D({
   // ── Painter ───────────────────────────────────────────────────────────────
 
   const paintNode = useMemo(
-    () => makeNodePainter(hoveredNodeRef, clickedNodeRef, hasIssueSelection, egoSetRef, blastScoreRef),
-    [hasIssueSelection]
+    () => makeNodePainter(hoveredNodeRef, clickedNodeRef, hasIssueSelection, egoSetRef, blastScoreRef, darkMode),
+    [hasIssueSelection, darkMode, hoveredNodePath]
   );
 
   // ── Forces ────────────────────────────────────────────────────────────────
@@ -176,6 +177,20 @@ export default function RepoGraph2D({
 
   // ── Focus / Zoom helpers ──────────────────────────────────────────────────
 
+  const focusNode3D = useCallback((fg, node, dist = 160) => {
+    if (!fg || !node || typeof fg.cameraPosition !== "function") return;
+    const nx = node.x || 0;
+    const ny = node.y || 0;
+    const nz = node.z || 0;
+    const hypot = Math.hypot(nx, ny, nz) || 1;
+    const distRatio = 1 + dist / hypot;
+    fg.cameraPosition(
+      { x: nx * distRatio, y: ny * distRatio, z: nz * distRatio },
+      { x: nx, y: ny, z: nz },
+      750
+    );
+  }, []);
+
   const focusSelection = useCallback(() => {
     const fg = graphRef.current;
     if (!fg || !highlight.mapped.size) return;
@@ -183,24 +198,36 @@ export default function RepoGraph2D({
       (n) => highlight.mapped.has(n.path) || highlight.neighbors.has(n.path)
     );
     if (!nodes.length) return;
+    if (graphMode === "3d") {
+      if (nodes.length === 1) {
+        focusNode3D(fg, nodes[0], 180);
+      } else if (typeof fg.zoomToFit === "function") {
+        fg.zoomToFit(750, 80, (n) => highlight.mapped.has(n.path) || highlight.neighbors.has(n.path));
+      }
+      return;
+    }
     if (nodes.length === 1) {
       fg.centerAt(nodes[0].x || 0, nodes[0].y || 0, 750);
       fg.zoom(2.2, 750);
     } else {
       fg.zoomToFit(750, 80, (n) => highlight.mapped.has(n.path) || highlight.neighbors.has(n.path));
     }
-  }, [graphData.nodes, highlight]);
+  }, [graphData.nodes, highlight, graphMode, focusNode3D]);
 
   useEffect(() => {
     if (focusedFilePath && graphData.nodes.length && graphRef.current) {
       const node = graphData.nodes.find((n) => n.path === focusedFilePath);
       if (node) {
-        graphRef.current.centerAt(node.x, node.y, 750);
-        graphRef.current.zoom(3.0, 750);
+        if (graphMode === "3d") {
+          focusNode3D(graphRef.current, node, 140);
+        } else {
+          graphRef.current.centerAt(node.x, node.y, 750);
+          graphRef.current.zoom(3.0, 750);
+        }
         setClickedNode(node);
       }
     }
-  }, [focusedFilePath, graphData.nodes]);
+  }, [focusedFilePath, graphData.nodes, graphMode, focusNode3D]);
 
   const isInitialFitRef = useRef(false);
 
@@ -219,7 +246,7 @@ export default function RepoGraph2D({
       return () => window.clearTimeout(t);
     }
     return undefined;
-  }, [selectedIssue, focusSelection, tuneForces, graphData.nodes.length]);
+  }, [selectedIssue, focusSelection, tuneForces, graphData.nodes.length, graphMode]);
 
   useEffect(() => {
     const fg = graphRef.current;
@@ -240,7 +267,7 @@ export default function RepoGraph2D({
   // ── Debounced position saving ─────────────────────────────────────────────
 
   const handleEngineStop = useCallback(() => {
-    if (!activeRepo?.id || selectedIssue) return;
+    if (!activeRepo?.id || selectedIssue || graphMode === "3d") return;
     if (posTimerRef.current) clearTimeout(posTimerRef.current);
     posTimerRef.current = setTimeout(async () => {
       const fg = graphRef.current;
@@ -270,12 +297,16 @@ export default function RepoGraph2D({
   const handleNodeClick = useCallback((node) => {
     setClickedNode((prev) => (prev?.path === node.path ? null : node));
     if (graphRef.current && node.x != null && node.y != null) {
-      graphRef.current.centerAt(node.x, node.y, 650);
+      if (graphMode === "3d") {
+        focusNode3D(graphRef.current, node, 150);
+      } else {
+        graphRef.current.centerAt(node.x, node.y, 650);
+      }
     }
     // Also select related issue if any
     const issue = issues.find((i) => i.mappings?.some((m) => m.file_path === node.path));
     if (issue) onSelectIssue(issue);
-  }, [issues, onSelectIssue]);
+  }, [issues, onSelectIssue, graphMode, focusNode3D]);
 
   const handleNodeRightClick = useCallback((node) => {
     if (!activeRepo) return;
@@ -287,6 +318,7 @@ export default function RepoGraph2D({
     hoveredNodeRef.current = node;
     egoSetRef.current = node ? computeEgoGraph(node.path, adjacency) : new Set();
     document.body.style.cursor = node ? "pointer" : "default";
+    setHoveredNodePath(node ? node.path : null);
   }, [adjacency]);
 
   const handleBackgroundClick = useCallback(() => {
@@ -317,12 +349,26 @@ export default function RepoGraph2D({
 
   const handleZoomIn = (e) => {
     e.stopPropagation();
-    graphRef.current?.zoom(graphRef.current.zoom() * 1.35, 400);
+    const fg = graphRef.current;
+    if (!fg) return;
+    if (graphMode === "3d" && typeof fg.cameraPosition === "function") {
+      const pos = fg.cameraPosition();
+      fg.cameraPosition({ x: pos.x * 0.75, y: pos.y * 0.75, z: pos.z * 0.75 }, undefined, 350);
+    } else if (typeof fg.zoom === "function") {
+      fg.zoom(fg.zoom() * 1.35, 400);
+    }
   };
 
   const handleZoomOut = (e) => {
     e.stopPropagation();
-    graphRef.current?.zoom(graphRef.current.zoom() / 1.35, 400);
+    const fg = graphRef.current;
+    if (!fg) return;
+    if (graphMode === "3d" && typeof fg.cameraPosition === "function") {
+      const pos = fg.cameraPosition();
+      fg.cameraPosition({ x: pos.x * 1.35, y: pos.y * 1.35, z: pos.z * 1.35 }, undefined, 350);
+    } else if (typeof fg.zoom === "function") {
+      fg.zoom(fg.zoom() / 1.35, 400);
+    }
   };
 
   const handleFit = (e) => {
@@ -468,19 +514,19 @@ export default function RepoGraph2D({
           {/* Graph Canvas */}
           {graphMode === "3d" ? (
             <Suspense fallback={<div className="graph-loading">Loading 3D Engine…</div>}>
-              <ForceGraph3D
+              <RepoGraph3D
                 ref={graphRef}
                 graphData={graphData}
                 width={dimensions.width}
                 height={dimensions.height}
-                backgroundColor={bgColor}
-                nodeColor={(n) => n.color}
-                nodeOpacity={0.9}
+                bgColor={bgColor}
+                darkMode={darkMode}
+                hasIssueSelection={hasIssueSelection}
                 nodeLabel={nodeLabel}
-                linkColor={(l) => (l.isHighlighted ? "#1F1F1F" : `rgba(100,116,139,${l.opacity ?? 0.32})`)}
-                linkWidth={linkWidth}
                 onNodeClick={handleNodeClick}
                 onNodeRightClick={handleNodeRightClick}
+                onNodeHover={handleNodeHover}
+                onBackgroundClick={handleBackgroundClick}
                 onEngineStop={handleEngineStop}
                 cooldownTime={hasIssueSelection ? 6000 : 4000}
               />

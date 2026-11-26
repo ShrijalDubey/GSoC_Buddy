@@ -22,7 +22,9 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  background: #F8F9FA;
+  background: var(--bg-subtle);
+  contain: layout size;
+  will-change: transform;
 }
 
 /* ── Top HUD ──────────────────────────────────────────────────────── */
@@ -233,13 +235,14 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  background: rgba(255, 255, 255, 0.98);
+  background: var(--bg-card);
   border: 1px solid var(--gsoc-yellow);
   border-radius: var(--radius-sm);
   padding: 7px 12px;
   z-index: 20;
   box-shadow: var(--shadow-md);
-  min-width: 260px;
+  width: min(320px, calc(100% - 28px));
+  min-width: 0;
   backdrop-filter: blur(8px);
 }
 
@@ -267,6 +270,8 @@
   position: absolute;
   top: 14px; right: 58px;
   width: 290px;
+  min-width: 290px;
+  max-width: 290px;
   background: rgba(255, 255, 255, 0.98);
   border: 1px solid var(--border);
   border-top: 3px solid var(--gsoc-yellow);
@@ -463,6 +468,45 @@
   font-size: 12.5px;
   max-width: 300px;
   line-height: 1.5;
+}
+
+/* Dark mode overrides for map overlays */
+[data-theme="dark"] .map-info-pill,
+[data-theme="dark"] .map-btn,
+[data-theme="dark"] .color-mode-bar,
+[data-theme="dark"] .map-legend,
+[data-theme="dark"] .node-info-panel {
+  background: rgba(30, 41, 59, 0.94);
+  color: var(--text-primary);
+}
+[data-theme="dark"] .map-btn:hover {
+  color: var(--text-primary);
+  background: var(--gsoc-yellow-tint);
+}
+[data-theme="dark"] .nip-open-gh {
+  color: var(--text-primary);
+}
+[data-theme="dark"] .clear-issue-btn {
+  color: var(--gsoc-yellow);
+}
+[data-theme="dark"] .clear-issue-btn:hover {
+  color: #0F172A;
+}
+
+@media (max-width: 640px) {
+  .node-info-panel {
+    width: calc(100% - 28px);
+    min-width: 0;
+    max-width: none;
+    right: 14px;
+    left: 14px;
+    top: auto;
+    bottom: 14px;
+    max-height: 48vh;
+  }
+  .map-legend {
+    max-width: calc(100% - 28px);
+  }
 }
 
 .graph-loading {

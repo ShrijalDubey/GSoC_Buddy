@@ -8,7 +8,7 @@ import { compactLabel } from "./graphForces";
  * egoSetRef         - ref to Set<path> of ego-graph neighbors
  * blastScoreRef     - ref to number 0-100 blast score
  */
-export function makeNodePainter(hoveredNodeRef, clickedNodeRef, hasIssueSelection, egoSetRef, blastScoreRef) {
+export function makeNodePainter(hoveredNodeRef, clickedNodeRef, hasIssueSelection, egoSetRef, blastScoreRef, darkMode = false) {
   return function paintNode(node, ctx, globalScale) {
     const originalAlpha = ctx.globalAlpha;
     ctx.globalAlpha = node.opacity !== undefined ? node.opacity : 1.0;
@@ -47,7 +47,14 @@ export function makeNodePainter(hoveredNodeRef, clickedNodeRef, hasIssueSelectio
     }
 
     if (isHovered && !isClicked) {
-      ring(ctx, node, r + 8 / globalScale, "rgba(31, 31, 31, 0.10)", "#1F1F1F", 2.2 / globalScale);
+      ring(
+        ctx,
+        node,
+        r + 8 / globalScale,
+        darkMode ? "rgba(250, 204, 21, 0.18)" : "rgba(31, 31, 31, 0.10)",
+        darkMode ? "#FEBD17" : "#1F1F1F",
+        2.2 / globalScale
+      );
     }
 
     if (isEgoNeighbor) {
@@ -74,16 +81,15 @@ export function makeNodePainter(hoveredNodeRef, clickedNodeRef, hasIssueSelectio
       drawBlastBadge(ctx, node, r, blastScoreRef.current, globalScale);
     }
 
-    // ── Labels: Zooming IN shows names, zooming OUT removes them ────────────
-    // Only display node labels if zoomed in (scale >= 1.2) OR if explicitly hovered/clicked
+    // ── Labels: Zooming IN shows names, hovering/clicking ALWAYS shows name ──
     const isZoomedIn = globalScale >= 1.2;
     if (isZoomedIn || isHovered || isClicked || node.isMapped) {
       const label = isHovered || isClicked ? node.path : compactLabel(node.path);
       const fs = isHovered || isClicked
-        ? Math.max(11, 14 / globalScale)
+        ? Math.max(10 / globalScale, 12 / Math.max(0.5, globalScale))
         : Math.max(7, 10 / globalScale);
 
-      drawNodeLabel(ctx, node, label, r, fs, isHovered || isClicked, globalScale);
+      drawNodeLabel(ctx, node, label, r, fs, isHovered || isClicked, globalScale, darkMode);
     }
 
     ctx.globalAlpha = originalAlpha;
@@ -120,18 +126,22 @@ function drawBlastBadge(ctx, node, r, score, globalScale) {
   ctx.fillText(String(score), bx, by);
 }
 
-function drawNodeLabel(ctx, node, label, r, fs, isProminent, globalScale) {
+function drawNodeLabel(ctx, node, label, r, fs, isProminent, globalScale, darkMode) {
   ctx.font = `${isProminent ? "700 " : "500 "}${fs}px 'JetBrains Mono', monospace`;
   ctx.textAlign = "center";
   ctx.textBaseline = "top";
   const tw = ctx.measureText(label).width;
   const lx = node.x;
   const ly = node.y + r + 4 / globalScale;
-  const padH = isProminent ? 6 : 3;
-  const padV = isProminent ? 3 : 2;
+  const padH = isProminent ? 6 / Math.max(0.6, Math.min(1.2, globalScale)) : 3;
+  const padV = isProminent ? 3 / Math.max(0.6, Math.min(1.2, globalScale)) : 2;
 
   // Background badge pill
-  ctx.fillStyle = isProminent ? "#1F1F1F" : "rgba(255, 255, 255, 0.94)";
+  ctx.fillStyle = isProminent
+    ? "#0F172A"
+    : darkMode
+      ? "rgba(30, 41, 59, 0.94)"
+      : "rgba(255, 255, 255, 0.94)";
   ctx.beginPath();
   if (ctx.roundRect) {
     ctx.roundRect(lx - tw / 2 - padH, ly - padV, tw + padH * 2, fs + padV * 2 + 2, isProminent ? 5 : 3);
@@ -141,7 +151,7 @@ function drawNodeLabel(ctx, node, label, r, fs, isProminent, globalScale) {
   ctx.fill();
 
   // Border on pill
-  ctx.strokeStyle = isProminent ? "#FEBD17" : "rgba(209, 213, 219, 0.8)";
+  ctx.strokeStyle = isProminent ? "#FEBD17" : darkMode ? "rgba(71, 85, 105, 0.85)" : "rgba(209, 213, 219, 0.8)";
   ctx.lineWidth = 1 / globalScale;
   ctx.stroke();
 
@@ -149,10 +159,10 @@ function drawNodeLabel(ctx, node, label, r, fs, isProminent, globalScale) {
   ctx.fillStyle = isProminent
     ? "#FFFFFF"
     : node.isMapped
-      ? "#B45309"
+      ? (darkMode ? "#FACC15" : "#B45309")
       : node.isNeighbor
-        ? "#1D4ED8"
-        : "#1F1F1F";
+        ? (darkMode ? "#60A5FA" : "#1D4ED8")
+        : (darkMode ? "#F1F5F9" : "#1F1F1F");
   ctx.fillText(label, lx, ly);
 }
 
