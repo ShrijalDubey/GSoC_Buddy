@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowRight, GitBranch, Loader2, History, Trash2, Clock, RefreshCw } from "lucide-react";
+import { ArrowRight, GitBranch, Loader2, History, Trash2, RefreshCw } from "lucide-react";
 import GithubIcon from "../ui/GithubIcon";
 
 export default function LoadTab({ 
@@ -7,18 +7,6 @@ export default function LoadTab({
   history = [], onRemoveHistory, onSelectHistory
 }) {
   const [hoveredIndex, setHoveredIndex] = useState(null);
-
-  const formatRelativeTime = (timestamp) => {
-    if (!timestamp) return "";
-    const diffMs = Date.now() - new Date(timestamp).getTime();
-    const diffMins = Math.round(diffMs / 60000);
-    if (diffMins < 1) return "Just now";
-    if (diffMins < 60) return `${diffMins}m ago`;
-    const diffHours = Math.round(diffMins / 60);
-    if (diffHours < 24) return `${diffHours}h ago`;
-    const diffDays = Math.round(diffHours / 24);
-    return `${diffDays}d ago`;
-  };
 
   return (
     <div className="load-section">
@@ -127,11 +115,11 @@ export default function LoadTab({
                       <GitBranch size={13} className="history-branch-icon" />
                       <div className="history-info">
                         <span className="history-name">{item.owner}/{item.repo}</span>
-                        <span className="history-time">
-                          <Clock size={10} />
-                          {formatRelativeTime(item.loadedAt)}
-                          {item.filesCount != null && ` · ${item.filesCount} files`}
-                        </span>
+                        {(item.files_count ?? item.filesCount) != null && (
+                          <span className="history-time">
+                            {item.files_count ?? item.filesCount} files
+                          </span>
+                        )}
                       </div>
                     </div>
 
