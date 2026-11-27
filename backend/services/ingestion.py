@@ -506,10 +506,6 @@ def sync_repository_issues(repo_id: int, force_full_reconcile: bool = False) -> 
                 (repo_id, *closed_ids),
             )
             cursor.execute(
-                f"DELETE FROM issue_claims WHERE repo_id = ? AND issue_id IN ({placeholders})",
-                (repo_id, *closed_ids),
-            )
-            cursor.execute(
                 f"DELETE FROM issues WHERE repo_id = ? AND id IN ({placeholders})",
                 (repo_id, *closed_ids),
             )

@@ -3,7 +3,6 @@ import time
 from backend.services.signals import compute_first_pr_confidence, compute_blast_radius
 from backend.services.intelligence import find_duplicate_groups
 from backend.services.personalization import calculate_personalized_score
-from backend.security.session import sign_value, unsign_value
 
 def test_blast_radius_neutral_fallback_when_unmapped():
     # If no files or centrality, returns neutral 0.5 rather than 0.0 free risk bonus
@@ -57,18 +56,3 @@ def test_personalization_bounded_blend():
     # Score must be bounded <= 1.0 and reasons populated
     assert score <= 1.0
     assert any("language" in r.lower() for r in reasons)
-
-def test_session_cookie_expiry_and_tampering():
-    secret = "test_super_secret_session_key_32bytes_long"
-    now = int(time.time())
-    
-    # Valid signed session
-    valid_signed = sign_value(f"42:{now}", secret)
-    assert unsign_value(valid_signed, secret) == f"42:{now}"
-    
-    # Tampered signed session
-    tampered = valid_signed[:-3] + "xyz"
-    assert unsign_value(tampered, secret) is None
-    
-    # Wrong secret
-    assert unsign_value(valid_signed, "different_secret_key_32bytes_long") is None

@@ -1,18 +1,23 @@
 """
-Export router: generates JSON/HTML repo context exports and student shortlist exports.
+Export router: generates JSON/HTML/Markdown repo context exports and stateless shortlist exports.
 """
 import logging
-from typing import Optional
+from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException
 from fastapi.responses import HTMLResponse, PlainTextResponse
-
-from backend.db import get_db_connection
-from backend.security.session import require_auth
+from pydantic import BaseModel, Field
 
 logger = logging.getLogger("gsoc_buddy.export")
 
 router = APIRouter(tags=["export"])
+
+
+class ShortlistExportRequest(BaseModel):
+    name: Optional[str] = None
+    profile: Dict[str, Any] = Field(default_factory=dict)
+    claims: List[Dict[str, Any]] = Field(default_factory=list)
+    format: str = "json"
 
 
 @router.get("/api/repos/{id}/export")
@@ -23,9 +28,7 @@ def export_repo_endpoint(
     format: str = "json",
     share: bool = False,
 ):
-    """
-    Exports repository or single-issue context as AI-consumable JSON, Markdown, or HTML.
-    """
+    """Exports repository or single-issue context as JSON, Markdown, or HTML."""
     if format not in ("json", "md", "html"):
         raise HTTPException(status_code=400, detail="format must be 'json', 'md', or 'html'")
 
@@ -53,16 +56,14 @@ def export_repo_endpoint(
 
     if format == "md":
         return PlainTextResponse(render_export_markdown(payload), media_type="text/markdown")
-    elif format == "html":
+    if format == "html":
         return HTMLResponse(render_export_html(payload))
     return payload
 
 
 @router.get("/api/exports/{token}")
 def get_shared_export_endpoint(token: str):
-    """
-    Resolves an expiring, read-only AI export share token.
-    """
+    """Resolves an expiring, read-only AI export share token."""
     from backend.services.exporter import (
         load_share_link,
         render_export_html,
@@ -76,59 +77,43 @@ def get_shared_export_endpoint(token: str):
 
     if data["format"] == "md":
         return PlainTextResponse(render_export_markdown(data["payload"]), media_type="text/markdown")
-    elif data["format"] == "html":
+    if data["format"] == "html":
         return HTMLResponse(render_export_html(data["payload"]))
     return data["payload"]
 
 
-@router.get("/api/user/export")
-def export_user_shortlist_endpoint(
-    format: str = "json",
-    user_id: int = Depends(require_auth),
-):
-    """Export a user's claimed issues, profile, and repo history as JSON or Markdown."""
-    if format not in ("json", "md"):
+@router.post("/api/export/shortlist")
+def export_shortlist_endpoint(payload: ShortlistExportRequest):
+    """Statelessly formats a contributor's local profile and claimed issues as JSON or Markdown."""
+    if payload.format not in ("json", "md"):
         raise HTTPException(status_code=400, detail="format must be 'json' or 'md'")
 
-    with get_db_connection() as conn:
-        user_row = conn.execute("SELECT id, login, name, email FROM users WHERE id = ?", (user_id,)).fetchone()
-        profile_row = conn.execute("SELECT * FROM user_profiles WHERE user_id = ?", (user_id,)).fetchone()
-        claims = conn.execute(
-            """
-            SELECT c.issue_id, c.repo_id, c.claimed_at,
-                   i.number as issue_number, i.title as issue_title, i.difficulty,
-                   r.owner as repo_owner, r.repo as repo_name
-            FROM issue_claims c
-            LEFT JOIN issues i ON i.id = c.issue_id AND i.repo_id = c.repo_id
-            LEFT JOIN repositories r ON r.id = c.repo_id
-            WHERE c.user_id = ?
-            ORDER BY c.claimed_at DESC
-            """,
-            (user_id,),
-        ).fetchall()
-
     export_data = {
-        "user": dict(user_row) if user_row else {"id": user_id},
-        "profile": dict(profile_row) if profile_row else {},
-        "shortlisted_claims": [dict(c) for c in claims],
+        "name": (payload.name or "").strip()[:50] or "Contributor",
+        "profile": payload.profile or {},
+        "shortlisted_claims": payload.claims or [],
     }
 
-    if format == "md":
-        name = export_data["user"].get("name") or export_data["user"].get("login", "Student")
+    if payload.format == "md":
         lines = [
-            f"# GSoC Proposal Shortlist — {name}",
+            f"# GSoC Proposal Shortlist — {export_data['name']}",
             "",
             "## Claimed Issues",
         ]
-        if not claims:
+        if not payload.claims:
             lines.append("No issues claimed yet.")
         else:
-            for c in claims:
-                lines.append(f"- **{c.get('repo_owner')}/{c.get('repo_name')}** #{c.get('issue_number')}: {c.get('issue_title')} (Difficulty: {c.get('difficulty')})")
+            for c in payload.claims:
+                owner = c.get("repo_owner", "")
+                repo_name = c.get("repo_name", "")
+                num = c.get("issue_number") or c.get("issue_id", "")
+                title = c.get("issue_title") or c.get("title") or "Untitled issue"
+                diff = c.get("difficulty") or "unknown"
+                lines.append(f"- **{owner}/{repo_name}** #{num}: {title} (Difficulty: {diff})")
 
         lines.extend([
             "",
-            "## Candidate Profile",
+            "## Contributor Profile",
             f"- Experience Level: {export_data['profile'].get('experience', 'beginner')}",
             f"- Preferred Goal: {export_data['profile'].get('goal', 'gsoc')}",
             f"- Weekly Commitment: {export_data['profile'].get('hours_per_week', '5-10')} hours",

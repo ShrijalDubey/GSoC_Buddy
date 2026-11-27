@@ -1,84 +1,10 @@
 """
-Builds a contributor skill profile from GitHub repos and scores issues/orgs for personal fit.
+Scores issues for personal fit against a contributor's manually entered profile.
 """
 import re
-import json
 import logging
-import datetime
-import httpx
-from backend.db import get_db_connection
 
 logger = logging.getLogger("gsoc_buddy.personalization")
-
-def derive_github_profile(user_id: int, access_token: str):
-    """
-    Fetches the user's languages and topics from GitHub metadata,
-    and updates their user profile record in PostgreSQL.
-    """
-    languages = []
-    topics = []
-    
-    if access_token.startswith("mock_access_token") or user_id == 9919:
-        # Mock profile details for development
-        languages = ["Python", "Kotlin", "Java", "Markdown"]
-        topics = ["Docker", "dependency-injection", "bug", "feature"]
-        logger.info(f"Derived mock profile for user ID {user_id}")
-    else:
-        try:
-            # Fetch user repos
-            headers = {"Authorization": f"token {access_token}", "Accept": "application/vnd.github.v3+json"}
-            repos_resp = httpx.get("https://api.github.com/user/repos?per_page=50&sort=updated", headers=headers, timeout=10.0)
-            if repos_resp.status_code == 200:
-                repos = repos_resp.json()
-                lang_counts = {}
-                topic_set = set()
-                
-                for r in repos:
-                    # Collect main language
-                    lang = r.get("language")
-                    if lang:
-                        lang_counts[lang] = lang_counts.get(lang, 0) + 1
-                        
-                    # Collect topics
-                    repo_topics = r.get("topics", [])
-                    for t in repo_topics:
-                        topic_set.add(t)
-                
-                # Sort languages by frequency
-                sorted_langs = sorted(lang_counts.items(), key=lambda x: x[1], reverse=True)
-                languages = [l[0] for l in sorted_langs[:5]]
-                topics = list(topic_set)[:10]
-                logger.info(f"Successfully derived profile from GitHub for user ID {user_id}: langs={languages}, topics={topics}")
-        except Exception as e:
-            logger.error(f"Failed to derive GitHub profile for user ID {user_id}: {e}", exc_info=True)
-            # Default fallback
-            languages = ["Python", "JavaScript"]
-            topics = []
-
-    # Save to PostgreSQL user_profiles table
-    now = datetime.datetime.now(datetime.timezone.utc).isoformat()
-    langs_json = json.dumps(languages)
-    topics_json = json.dumps(topics)
-    
-    with get_db_connection() as conn:
-        existing = conn.execute("SELECT user_id FROM user_profiles WHERE user_id = ?", (user_id,)).fetchone()
-        if existing:
-            conn.execute(
-                """
-                UPDATE user_profiles 
-                SET languages = ?, topics = ?, updated_at = ?
-                WHERE user_id = ?
-                """,
-                (langs_json, topics_json, now, user_id)
-            )
-        else:
-            conn.execute(
-                """
-                INSERT INTO user_profiles (user_id, languages, topics, manual_languages, manual_topics, manual_files, created_at, updated_at)
-                VALUES (?, ?, ?, '[]', '[]', '[]', ?, ?)
-                """,
-                (user_id, langs_json, topics_json, now, now)
-            )
 
 
 def calculate_personalized_score(issue: dict, profile: dict) -> tuple[float, list[str]]:

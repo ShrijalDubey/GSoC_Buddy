@@ -7,14 +7,13 @@ import threading
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from backend.clients.github import GitHubRateLimitError
 from backend.config import settings
 from backend.db import get_db_connection
-from backend.security.session import require_auth
 
 logger = logging.getLogger("gsoc_buddy.repos")
 
@@ -110,7 +109,6 @@ def try_start_sync(repo_id: int, background_tasks: BackgroundTasks) -> bool:
 def ingest_repo_endpoint(
     payload: RepoIngestRequest,
     background_tasks: BackgroundTasks,
-    user_id: int = Depends(require_auth),
 ):
     """
     Triggers repository ingestion, or returns cached repo immediately and schedules
@@ -180,7 +178,6 @@ def ingest_repo_endpoint(
 def sync_repo_endpoint(
     id: int,
     background_tasks: BackgroundTasks,
-    user_id: int = Depends(require_auth),
 ):
     """Triggers a background incremental issue sync for an ingested repository."""
     with get_db_connection() as conn:
@@ -273,7 +270,6 @@ def get_repo_graph_endpoint(id: int):
 def save_graph_positions_endpoint(
     id: int,
     payload: GraphPositionsRequest,
-    user_id: int = Depends(require_auth),
 ):
     """Caches node x/y positions for a repo."""
     with get_db_connection() as conn:
@@ -290,7 +286,6 @@ def explain_repo_endpoint(
     id: int,
     request: Request,
     payload: ExplainRepoRequest = ExplainRepoRequest(),
-    user_id: int = Depends(require_auth),
 ):
     """Generates or returns a cached whole-repo AI briefing."""
     with get_db_connection() as conn:

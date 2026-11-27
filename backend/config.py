@@ -30,11 +30,7 @@ class Settings(BaseSettings):
     max_issues_per_repo: int = Field(default=3000, validation_alias=AliasChoices("GSOC_BUDDY_MAX_ISSUES_PER_REPO", "MAX_ISSUES_PER_REPO"))
     sync_interval_minutes: int = Field(default=360, validation_alias=AliasChoices("GSOC_BUDDY_SYNC_INTERVAL_MINUTES", "SYNC_INTERVAL_MINUTES"))
     database_url: str = Field(default="postgresql://postgres:postgres@localhost:5432/gsoc_buddy", validation_alias=AliasChoices("GSOC_BUDDY_DATABASE_URL", "DATABASE_URL"))
-    github_client_id: str = Field(default="", validation_alias=AliasChoices("GSOC_BUDDY_GITHUB_CLIENT_ID", "GITHUB_CLIENT_ID"))
-    github_client_secret: str = Field(default="", validation_alias=AliasChoices("GSOC_BUDDY_GITHUB_CLIENT_SECRET", "GITHUB_CLIENT_SECRET"))
-    github_redirect_uri: str = Field(default="", validation_alias=AliasChoices("GSOC_BUDDY_GITHUB_REDIRECT_URI", "GITHUB_REDIRECT_URI"))
-    encryption_key: str = Field(default="", validation_alias=AliasChoices("GSOC_BUDDY_ENCRYPTION_KEY", "ENCRYPTION_KEY"))
-    jwt_secret: str = Field(default="jwt_fallback_secret_key_123", validation_alias=AliasChoices("GSOC_BUDDY_JWT_SECRET", "JWT_SECRET"))
+    frontend_url: str = Field(default="http://localhost:5173", validation_alias=AliasChoices("GSOC_BUDDY_FRONTEND_URL", "FRONTEND_URL"))
     app_env: str = Field(default="development", validation_alias=AliasChoices("GSOC_BUDDY_APP_ENV", "APP_ENV"))
 
     model_config = SettingsConfigDict(

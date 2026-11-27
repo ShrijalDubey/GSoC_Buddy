@@ -27,27 +27,6 @@ def test_executemany_support():
         conn.executemany("SELECT 1 WHERE 1 = ?", [])
 
 
-def test_mock_login_and_auth_me():
-    client = TestClient(app)
-    # Perform mock login
-    login_res = client.post("/api/auth/mock-login")
-    assert login_res.status_code == 200
-    user_data = login_res.json()
-    assert user_data["login"] == "gsoc-contributor"
-    assert "gsoc_buddy_session" in login_res.cookies
-
-    # Verify session persists into /api/auth/me
-    me_res = client.get("/api/auth/me")
-    assert me_res.status_code == 200
-    me_data = me_res.json()
-    assert me_data["login"] == "gsoc-contributor"
-
-    # Verify user claims endpoint works with user session
-    claims_res = client.get("/api/user/claims")
-    assert claims_res.status_code == 200
-    assert "claims" in claims_res.json()
-
-
 def test_repo_health_signals_endpoint():
     client = TestClient(app)
     # Check repo 2 health endpoint (OWASP/OpenCRE or available seeded repo)

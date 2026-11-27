@@ -92,11 +92,7 @@ def test_reingestion_preserves_claims_and_rolls_back_on_failure():
     _cleanup_repo(owner, repo_name)
 
     try:
-        # Ensure test user exists for FK on issue_claims
         client_api = TestClient(app)
-        login_resp = client_api.post("/api/auth/mock-login")
-        assert login_resp.status_code == 200
-        user_id = login_resp.json()["id"]
 
         tree_payload = {
             "truncated": False,
@@ -129,11 +125,11 @@ def test_reingestion_preserves_claims_and_rolls_back_on_failure():
             repo_obj = ingest_repository(url, force_refresh=True)
             assert repo_obj.id is not None
 
-            # Create a user claim on issue 910001
+            # Save an AI explanation on issue 910001
             with get_db_connection() as conn:
                 conn.execute(
-                    "INSERT INTO issue_claims (issue_id, user_id, repo_id, claimed_at) VALUES (?, ?, ?, ?)",
-                    (910001, user_id, repo_obj.id, "2026-11-20T00:00:00Z"),
+                    "UPDATE issues SET explanation = ? WHERE repo_id = ? AND id = ?",
+                    ("Cached explanation", repo_obj.id, 910001),
                 )
                 row_before = conn.execute(
                     "SELECT first_pr_confidence FROM issues WHERE repo_id = ? AND id = ?",
@@ -141,32 +137,28 @@ def test_reingestion_preserves_claims_and_rolls_back_on_failure():
                 ).fetchone()
                 assert row_before["first_pr_confidence"] > 0.0
 
-            # Force a failure in mapping step during force_refresh -> old data & claim must stay intact
+            # Force a failure in mapping step during force_refresh -> old data & explanation must stay intact
             with patch("backend.services.ingestion.run_mapping_for_repo", side_effect=RuntimeError("mapping failed")):
                 repos_router.run_ingestion_background(url, force_refresh=True)
                 assert repos_router.ingestion_status[url]["stage"] == "failed"
 
             with get_db_connection() as conn:
-                claim = conn.execute(
-                    "SELECT * FROM issue_claims WHERE repo_id = ? AND issue_id = ?",
-                    (repo_obj.id, 910001),
-                ).fetchone()
-                assert claim is not None
                 iss_row = conn.execute(
-                    "SELECT first_pr_confidence FROM issues WHERE repo_id = ? AND id = ?",
+                    "SELECT first_pr_confidence, explanation FROM issues WHERE repo_id = ? AND id = ?",
                     (repo_obj.id, 910001),
                 ).fetchone()
                 assert iss_row["first_pr_confidence"] == row_before["first_pr_confidence"]
+                assert iss_row["explanation"] == "Cached explanation"
 
-            # Successful force_refresh updates repo in place and still preserves the claim
+            # Successful force_refresh updates repo in place and still preserves explanation
             repo_obj2 = ingest_repository(url, force_refresh=True)
             assert repo_obj2.id == repo_obj.id
             with get_db_connection() as conn:
-                claim_after = conn.execute(
-                    "SELECT * FROM issue_claims WHERE repo_id = ? AND issue_id = ?",
+                iss_after = conn.execute(
+                    "SELECT explanation FROM issues WHERE repo_id = ? AND id = ?",
                     (repo_obj.id, 910001),
                 ).fetchone()
-                assert claim_after is not None
+                assert iss_after["explanation"] == "Cached explanation"
     finally:
         _cleanup_repo(owner, repo_name)
 
@@ -243,10 +235,6 @@ def test_auto_sync_interval_changes_failures_concurrency_and_reconcile():
 
     try:
         client_api = TestClient(app)
-        login_resp = client_api.post("/api/auth/mock-login")
-        assert login_resp.status_code == 200
-        cookies = login_resp.cookies
-        user_id = login_resp.json()["id"]
 
         tree_payload = {
             "truncated": False,
@@ -265,20 +253,9 @@ def test_auto_sync_interval_changes_failures_concurrency_and_reconcile():
             repo_obj = ingest_repository(url, force_refresh=True)
             repo_id = repo_obj.id
 
-        # Create claims on both issues
-        with get_db_connection() as conn:
-            conn.execute(
-                "INSERT INTO issue_claims (issue_id, user_id, repo_id, claimed_at) VALUES (?, ?, ?, ?)",
-                (920001, user_id, repo_id, "2026-11-20T00:00:00Z"),
-            )
-            conn.execute(
-                "INSERT INTO issue_claims (issue_id, user_id, repo_id, claimed_at) VALUES (?, ?, ?, ?)",
-                (920002, user_id, repo_id, "2026-11-20T00:00:00Z"),
-            )
-
         # 1. Interval not reached -> no GitHub call made
         with patch.object(GitHubClient, "list_issue_changes") as mock_changes:
-            r = client_api.post("/api/repos", json={"url": url}, cookies=cookies)
+            r = client_api.post("/api/repos", json={"url": url})
             assert r.status_code == 200
             assert r.json()["sync_started"] is False
             mock_changes.assert_not_called()
@@ -324,11 +301,8 @@ def test_auto_sync_interval_changes_failures_concurrency_and_reconcile():
         assert summary["updated"] == 1
 
         with get_db_connection() as conn:
-            # Closed issue and its claim are gone
+            # Closed issue is gone
             assert conn.execute("SELECT 1 FROM issues WHERE repo_id = ? AND id = ?", (repo_id, 920002)).fetchone() is None
-            assert conn.execute("SELECT 1 FROM issue_claims WHERE repo_id = ? AND issue_id = ?", (repo_id, 920002)).fetchone() is None
-            # Open claim survived
-            assert conn.execute("SELECT 1 FROM issue_claims WHERE repo_id = ? AND issue_id = ?", (repo_id, 920001)).fetchone() is not None
             # New issue has a real score (> 0) and updated issue title persisted
             new_row = conn.execute("SELECT first_pr_confidence FROM issues WHERE repo_id = ? AND id = ?", (repo_id, 920003)).fetchone()
             assert new_row is not None and new_row["first_pr_confidence"] > 0.0
@@ -339,7 +313,7 @@ def test_auto_sync_interval_changes_failures_concurrency_and_reconcile():
         with repos_router._sync_lock:
             repos_router._active_sync_repos.add(repo_id)
         try:
-            res_dup = client_api.post(f"/api/repos/{repo_id}/sync", cookies=cookies)
+            res_dup = client_api.post(f"/api/repos/{repo_id}/sync")
             assert res_dup.status_code == 200
             assert res_dup.json()["status"] == "already_running"
         finally:

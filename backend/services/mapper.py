@@ -716,37 +716,18 @@ def get_issues_with_mappings(repo_id: int) -> List[Dict[str, Any]]:
             (repo_id,)
         ).fetchall()
 
-        # Load feedback: issue_id, file_path, feedback_type ("up" | "down")
-        feedback_rows = conn.execute(
-            "SELECT issue_id, file_path, feedback_type FROM mapping_feedback"
-        ).fetchall()
-
-    feedback_map: Dict[Tuple[int, str], str] = {
-        (f["issue_id"], f["file_path"]): f["feedback_type"] for f in feedback_rows
-    }
-
-    # Group mappings by issue_id and adjust for user feedback
+    # Group mappings by issue_id
     mappings_by_issue: Dict[int, List[Dict[str, Any]]] = defaultdict(list)
     for m in mapping_rows:
         i_id = m["issue_id"]
         f_path = m["file_path"]
-        base_conf = float(m["confidence"] or 0.0)
+        adj_conf = float(m["confidence"] or 0.0)
 
-        fb = feedback_map.get((i_id, f_path))
-        if fb == "up":
-            adj_conf = min(1.0, base_conf + 0.15)
-        elif fb == "down":
-            adj_conf = max(0.0, base_conf - 0.40)
-        else:
-            adj_conf = base_conf
-
-        # Filter out heavily downvoted mappings (< 0.20)
         if adj_conf >= 0.20:
             mappings_by_issue[i_id].append({
                 "file_path": f_path,
                 "confidence": round(adj_conf, 3),
                 "matched_term": m["matched_term"],
-                "user_feedback": fb,
             })
 
     result = []
