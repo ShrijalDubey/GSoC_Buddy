@@ -1,6 +1,8 @@
-# GSoC Buddy
-
-Find beginner-friendly open-source issues, localize the exact source files to edit, and explore 11 years of Google Summer of Code mentoring organizations — with zero login required.
+<div align="center">
+  <img src="frontend/src/assets/logo.png" alt="GSoC Buddy Logo" width="120" />
+  <h1>GSoC Buddy</h1>
+  <p>Find beginner-friendly open-source issues, localize the exact source files to edit, and explore 11 years of Google Summer of Code mentoring organizations — with zero login required.</p>
+</div>
 
 ## Live Demo & Media
 
