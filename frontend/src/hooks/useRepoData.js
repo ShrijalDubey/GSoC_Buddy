@@ -32,7 +32,7 @@ export function useRepoData(flash) {
           setAiEnabled(data.ai_enabled);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   const fetchIssuesForRepo = useCallback(async (repoId, profileOverride = null) => {
@@ -81,11 +81,11 @@ export function useRepoData(flash) {
             setActiveRepo((prev) =>
               prev && prev.id === repoId
                 ? {
-                    ...prev,
-                    ingested_at: sum.ingested_at || prev.ingested_at,
-                    open_issue_count: sum.open_issue_count ?? iss.length,
-                    issues_truncated: sum.issues_truncated ?? prev.issues_truncated,
-                  }
+                  ...prev,
+                  ingested_at: sum.ingested_at || prev.ingested_at,
+                  open_issue_count: sum.open_issue_count ?? iss.length,
+                  issues_truncated: sum.issues_truncated ?? prev.issues_truncated,
+                }
                 : prev
             );
 
