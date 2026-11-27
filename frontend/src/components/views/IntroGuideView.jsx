@@ -50,9 +50,9 @@ const HOW_TO_STEPS = [
 ];
 
 const SAMPLE_REPOS = [
-  "pallets/flask",
-  "fastapi/fastapi",
-  "expressjs/express",
+  "ytdl-org/youtube-dl",
+  "excalidraw/excalidraw",
+  "syncthing/syncthing",
 ];
 
 // Helper to construct a smooth cubic Bezier path from a list of {x, y} points
