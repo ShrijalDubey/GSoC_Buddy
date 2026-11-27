@@ -60,7 +60,7 @@ app = FastAPI(
 # Middleware
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.add_middleware(SecurityHeadersMiddleware)
-app.add_middleware(RateLimitMiddleware, max_requests=120, window_seconds=60)
+app.add_middleware(RateLimitMiddleware, max_requests=settings.rate_limit_general, window_seconds=60)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.allowed_origins,
