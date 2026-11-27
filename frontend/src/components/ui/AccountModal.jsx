@@ -7,11 +7,11 @@ export default function AccountModal({
   open,
   initialTab = "claims",
   onClose,
-  user,
   flash,
   activeRepo,
   onOpenClaim,
-  onMockLogin,
+  onProfileChange,
+  onClearData,
 }) {
   const [tab, setTab] = useState(initialTab);
 
@@ -59,7 +59,6 @@ export default function AccountModal({
         <div className="account-modal-body">
           {tab === "claims" ? (
             <ClaimsTab
-              user={user}
               flash={flash}
               activeRepo={activeRepo}
               onOpenClaim={(claim) => {
@@ -67,11 +66,9 @@ export default function AccountModal({
                 if (onOpenClaim) onOpenClaim(claim);
               }}
               onSelectTab={() => onClose()}
-              onMockLogin={onMockLogin}
             />
           ) : (
             <ProfileTab
-              user={user}
               flash={flash}
               onSelectTab={(next) => {
                 if (next === "claims") {
@@ -80,7 +77,11 @@ export default function AccountModal({
                   onClose();
                 }
               }}
-              onMockLogin={onMockLogin}
+              onProfileChange={onProfileChange}
+              onClearData={() => {
+                onClearData?.();
+                onClose();
+              }}
             />
           )}
         </div>

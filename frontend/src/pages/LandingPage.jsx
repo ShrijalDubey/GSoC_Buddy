@@ -3,6 +3,8 @@ import { ArrowRight, GitBranch, Map, Sparkles, ShieldCheck, ExternalLink } from 
 import logo from "../assets/logo.png";
 import "../styles/landing.css";
 
+const PROJECT_REPO_URL = "https://github.com/ShrijalDubey/GSoC_Buddy";
+
 const FEATURES = [
   { icon: <Map size={20} />, title: "Issue difficulty & fit scoring", text: "See clear difficulty ratings and first-PR confidence scores so you can pick issues matched to your experience." },
   { icon: <Sparkles size={20} />, title: "AI-mapped issues & repo guide", text: "Open issues are automatically matched to the files most likely to fix them, with plain-English repo explanations." },
@@ -17,7 +19,7 @@ export default function LandingPage({ onTryItOut }) {
           <img src={logo} alt="GSoC Buddy logo" className="landing-brand-logo" />
           <span>GSoC Buddy</span>
         </div>
-        <a className="landing-nav-link" href="https://github.com" target="_blank" rel="noreferrer">
+        <a className="landing-nav-link" href={PROJECT_REPO_URL} target="_blank" rel="noreferrer">
           <ExternalLink size={15} /> GitHub
         </a>
       </header>

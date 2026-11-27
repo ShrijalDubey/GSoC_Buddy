@@ -1,11 +1,9 @@
 import { useState, useRef, useEffect } from "react";
 import {
-  Sparkles,
   Braces,
   FileText,
   Share2,
   ChevronDown,
-  LogOut,
   BookmarkCheck,
   User,
   Loader2,
@@ -14,6 +12,7 @@ import {
 } from "lucide-react";
 import GithubIcon from "../ui/GithubIcon";
 import logo from "../../assets/logo.png";
+import { getDisplayName } from "../../utils/storage";
 
 const STAGE_LABELS = {
   queued: "Queued...",
@@ -34,14 +33,13 @@ export default function Header({
   issues,
   onExportJson,
   onExportHtml,
-  user,
-  onLogout,
-  onMockLogin,
+  contributorName,
   onOpenClaims,
   onOpenProfile,
   isIngesting,
   ingestStatus,
   loadingRepoUrl,
+  slowLoad,
   onboardingIncomplete,
   onOpenOnboarding,
   darkMode,
@@ -92,7 +90,7 @@ export default function Header({
             </span>
             <span className="ingest-pill-sep">·</span>
             <span className="ingest-pill-stage">
-              {STAGE_LABELS[ingestStatus?.stage] || "Ingesting..."}
+              {slowLoad ? "Waking up the server, this can take ~30s the first time." : (STAGE_LABELS[ingestStatus?.stage] || "Ingesting...")}
             </span>
             <span className="ingest-pill-progress">
               {ingestStatus?.progress || 0}%
@@ -214,155 +212,51 @@ export default function Header({
           </div>
         )}
 
-        {/* Account Dropdown Menu (Claims, Profile, Login/Logout) */}
-        {user ? (
-          <div className="user-dropdown" ref={userMenuRef}>
-            <div
-              className="user-avatar-wrap"
-              onClick={() => setUserMenuOpen((prev) => !prev)}
-              title={`Account: ${user.login}`}
-            >
-              <img src={user.avatar_url} className="user-avatar" alt={user.login} />
-              <span className="user-name-label">{user.login}</span>
-              <ChevronDown size={14} style={{ color: "var(--text-muted)" }} />
-            </div>
-
-            {userMenuOpen && (
-              <div className="user-menu">
-                <div className="user-menu-header">
-                  <span className="user-menu-name">{user.name || user.login}</span>
-                  <span className="user-menu-handle">@{user.login}</span>
-                </div>
-
-                <button
-                  type="button"
-                  className="user-menu-item"
-                  onClick={() => {
-                    setUserMenuOpen(false);
-                    if (onOpenClaims) onOpenClaims();
-                  }}
-                >
-                  <BookmarkCheck size={16} />
-                  <span>My Claims</span>
-                </button>
-
-                <button
-                  type="button"
-                  className="user-menu-item"
-                  onClick={() => {
-                    setUserMenuOpen(false);
-                    if (onOpenProfile) onOpenProfile();
-                  }}
-                >
-                  <User size={17} />
-                  <span>Contributor Profile</span>
-                </button>
-
-                <div className="user-menu-divider" />
-
-                <button
-                  type="button"
-                  className="user-menu-item user-menu-logout"
-                  onClick={() => {
-                    setUserMenuOpen(false);
-                    onLogout();
-                  }}
-                >
-                  <LogOut size={16} />
-                  <span>Log out</span>
-                </button>
-              </div>
-            )}
+        {/* Contributor Menu (Claims & Browser-Only Profile) */}
+        <div className="user-dropdown" ref={userMenuRef}>
+          <div
+            className="user-avatar-wrap guest-account-btn"
+            onClick={() => setUserMenuOpen((prev) => !prev)}
+            title="Saved Claims & Contributor Profile"
+          >
+            <User size={16} style={{ color: "var(--text-secondary)" }} />
+            <span className="user-name-label">Hi, {getDisplayName(contributorName)}</span>
+            <ChevronDown size={14} style={{ color: "var(--text-muted)" }} />
           </div>
-        ) : (
-          <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-            <div className="user-dropdown" ref={userMenuRef}>
-              <div
-                className="user-avatar-wrap guest-account-btn"
-                onClick={() => setUserMenuOpen((prev) => !prev)}
-                title="Account menu (Claims, Profile)"
+
+          {userMenuOpen && (
+            <div className="user-menu">
+              <div className="user-menu-header">
+                <span className="user-menu-name">{getDisplayName(contributorName)}</span>
+                <span className="user-menu-handle">Saved only in this browser</span>
+              </div>
+
+              <button
+                type="button"
+                className="user-menu-item"
+                onClick={() => {
+                  setUserMenuOpen(false);
+                  if (onOpenClaims) onOpenClaims();
+                }}
               >
-                <User size={17} style={{ color: "var(--text-secondary)" }} />
-                <span className="user-name-label">Account</span>
-                <ChevronDown size={14} style={{ color: "var(--text-muted)" }} />
-              </div>
+                <BookmarkCheck size={16} />
+                <span>My Claims</span>
+              </button>
 
-              {userMenuOpen && (
-                <div className="user-menu">
-                  <div className="user-menu-header">
-                    <span className="user-menu-name">Guest Contributor</span>
-                    <span className="user-menu-handle">Not signed in</span>
-                  </div>
-
-                  <button
-                    type="button"
-                    className="user-menu-item"
-                    onClick={() => {
-                      setUserMenuOpen(false);
-                      if (onOpenClaims) onOpenClaims();
-                    }}
-                  >
-                    <BookmarkCheck size={16} />
-                    <span>My Claims</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className="user-menu-item"
-                    onClick={() => {
-                      setUserMenuOpen(false);
-                      if (onOpenProfile) onOpenProfile();
-                    }}
-                  >
-                    <User size={17} />
-                    <span>Contributor Profile</span>
-                  </button>
-
-                  <div className="user-menu-divider" />
-
-                  {onMockLogin && (
-                    <button
-                      type="button"
-                      className="user-menu-item"
-                      onClick={() => {
-                        setUserMenuOpen(false);
-                        onMockLogin();
-                      }}
-                    >
-                      <Sparkles size={16} style={{ color: "var(--gsoc-yellow-active)" }} />
-                      <span>Instant Sign In (@ShrijalDubey)</span>
-                    </button>
-                  )}
-
-                  <a
-                    href="/api/auth/github/login"
-                    className="user-menu-item"
-                    style={{ textDecoration: "none" }}
-                  >
-                    <GithubIcon size={16} />
-                    <span>Sign in with GitHub (OAuth)</span>
-                  </a>
-                </div>
-              )}
+              <button
+                type="button"
+                className="user-menu-item"
+                onClick={() => {
+                  setUserMenuOpen(false);
+                  if (onOpenProfile) onOpenProfile();
+                }}
+              >
+                <User size={17} />
+                <span>Contributor Profile</span>
+              </button>
             </div>
-
-            <button
-              type="button"
-              className="btn-github-login"
-              onClick={async () => {
-                if (onMockLogin) {
-                  await onMockLogin();
-                } else {
-                  window.location.href = "/api/auth/github/login";
-                }
-              }}
-              title="Sign in with your GitHub account to save repo history and claim issues"
-            >
-              <GithubIcon size={16} />
-              <span>Sign in</span>
-            </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {/* Top Persistent Background Ingestion Progress Bar */}

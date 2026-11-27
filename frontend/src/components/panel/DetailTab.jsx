@@ -16,6 +16,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { SafeText } from "../../utils/SafeText";
+import { isIssueClaimed, addClaim, removeClaim } from "../../utils/storage";
 import GithubIcon from "../ui/GithubIcon";
 
 function formatDate(dateStr) {
@@ -34,17 +35,16 @@ export default function DetailTab({
   graph,
   busy,
   onExplain,
-  onFeedback,
   activeRepo,
-  user,
   onSelectIssue,
   onExplainRepo,
   explaining,
+  aiEnabled = true,
+  onClaimsChange,
 }) {
   const [claimed, setClaimed] = useState(false);
   const [branchInfo, setBranchInfo] = useState(null);
   const [copied, setCopied] = useState(null); // 'branch' | 'commit' | 'clone'
-  const [claimBusy, setClaimBusy] = useState(false);
 
   // Fetch branch name suggestion when issue changes
   useEffect(() => {
@@ -55,16 +55,11 @@ export default function DetailTab({
       .catch(() => {});
   }, [selectedIssue?.id]);
 
-  // Check if user has claimed this issue
+  // Check if issue is saved in local browser claims
   useEffect(() => {
-    if (!user || !selectedIssue) { setClaimed(false); return; }
-    fetch("/api/user/claims")
-      .then((r) => r.ok ? r.json() : null)
-      .then((d) => {
-        if (d?.claims) setClaimed(d.claims.some((c) => c.issue_id === selectedIssue.id));
-      })
-      .catch(() => {});
-  }, [user, selectedIssue?.id]);
+    if (!selectedIssue) { setClaimed(false); return; }
+    setClaimed(isIssueClaimed(selectedIssue.id));
+  }, [selectedIssue?.id]);
 
   function copyText(text, key) {
     navigator.clipboard.writeText(text).then(() => {
@@ -73,15 +68,26 @@ export default function DetailTab({
     });
   }
 
-  async function handleClaim() {
-    if (!user || !selectedIssue) return;
-    setClaimBusy(true);
-    try {
-      const method = claimed ? "DELETE" : "POST";
-      const r = await fetch(`/api/issues/${selectedIssue.id}/claim`, { method });
-      if (r.ok) setClaimed(!claimed);
-    } catch (e) {}
-    setClaimBusy(false);
+  function handleClaim() {
+    if (!selectedIssue) return;
+    if (claimed) {
+      removeClaim(selectedIssue.id);
+      setClaimed(false);
+    } else {
+      const ghBase = activeRepo ? `https://github.com/${activeRepo.owner}/${activeRepo.repo}` : "";
+      addClaim({
+        issue_id: selectedIssue.id,
+        repo_owner: activeRepo?.owner || "",
+        repo_name: activeRepo?.repo || "",
+        issue_number: selectedIssue.number,
+        issue_title: selectedIssue.title,
+        issue_url: ghBase ? `${ghBase}/issues/${selectedIssue.number}` : "",
+        difficulty: selectedIssue.difficulty || "medium",
+        first_pr_confidence: selectedIssue.first_pr_confidence ?? 0,
+      });
+      setClaimed(true);
+    }
+    onClaimsChange?.();
   }
 
   const renderRepoHeaderBar = () => {
@@ -94,16 +100,18 @@ export default function DetailTab({
           <span className="drb-sep">·</span>
           <span className="drb-meta">{graph?.nodes?.length || 0} files</span>
         </div>
-        <button
-          type="button"
-          className="btn-explain-repo-detail"
-          onClick={onExplainRepo}
-          disabled={explaining}
-          title="Explain repository tech stack & entry points with AI"
-        >
-          <Sparkles size={12} className={explaining ? "spin-icon" : ""} />
-          <span>{explaining ? "Analyzing..." : "Explain this repo"}</span>
-        </button>
+        {aiEnabled && (
+          <button
+            type="button"
+            className="btn-explain-repo-detail"
+            onClick={onExplainRepo}
+            disabled={explaining}
+            title="Explain repository tech stack & entry points with AI"
+          >
+            <Sparkles size={12} className={explaining ? "spin-icon" : ""} />
+            <span>{explaining ? "Analyzing..." : "Explain this repo"}</span>
+          </button>
+        )}
       </div>
     );
   };
@@ -202,18 +210,15 @@ export default function DetailTab({
       {/* Contributor workflow */}
       <div className="detail-meta-section contributor-row" style={{ marginTop: 14 }}>
 
-        {/* Claim button */}
-        {user && (
-          <button
-            className={`cw-btn${claimed ? " cw-btn-claimed" : ""}`}
-            onClick={handleClaim}
-            disabled={claimBusy}
-            title={claimed ? "Unclaim this issue" : "Claim this issue"}
-          >
-            {claimed ? <BookmarkCheck size={13} /> : <Bookmark size={13} />}
-            {claimed ? "Claimed" : "Claim Issue"}
-          </button>
-        )}
+        {/* Claim button (saved in browser localStorage) */}
+        <button
+          className={`cw-btn${claimed ? " cw-btn-claimed" : ""}`}
+          onClick={handleClaim}
+          title={claimed ? "Remove from saved claims" : "Save issue to your local claims"}
+        >
+          {claimed ? <BookmarkCheck size={13} /> : <Bookmark size={13} />}
+          {claimed ? "Claimed" : "Claim Issue"}
+        </button>
 
         {/* Open on GitHub: Just the icon, no text */}
         {issueUrl && (
@@ -322,12 +327,12 @@ export default function DetailTab({
               )}
             </div>
           );
-        })() : (
+        })() : aiEnabled ? (
           <button className="btn-secondary explain-ai-btn" onClick={() => onExplain(selectedIssue)} disabled={busy === `explain-${selectedIssue.id}`}>
             <Bot size={14} />
             {busy === `explain-${selectedIssue.id}` ? "Generating Triage..." : "Explain with AI"}
           </button>
-        )}
+        ) : null}
       </div>
 
 

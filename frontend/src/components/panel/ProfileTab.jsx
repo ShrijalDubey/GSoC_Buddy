@@ -1,15 +1,13 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import {
   Sparkles,
   Save,
   BookmarkCheck,
   Plus,
   X,
-  RefreshCw,
   Code2,
   Tag,
   FolderGit2,
-  ExternalLink,
   RotateCcw,
   Loader2,
   Compass,
@@ -24,8 +22,23 @@ import {
   TestTube2,
   Palette,
   Languages,
+  User,
+  Download,
+  Upload,
+  Trash2,
 } from "lucide-react";
-import GithubIcon from "../ui/GithubIcon";
+import {
+  DEFAULT_PROFILE,
+  getName,
+  setName as saveLocalName,
+  getDisplayName,
+  getProfile as loadLocalProfile,
+  setProfile as saveLocalProfile,
+  getClaims,
+  clearAllData,
+  exportLocalData,
+  importLocalData,
+} from "../../utils/storage";
 
 const PRESET_LANGUAGES = [
   "Python",
@@ -112,80 +125,34 @@ const ROLE_OPTIONS = [
   { id: "translation", label: "Translation & i18n", icon: Languages },
 ];
 
-export default function ProfileTab({ user, flash, onSelectTab, onMockLogin }) {
-  const [profile, setProfile] = useState({
-    languages: [],
-    topics: [],
-    manual_languages: [],
-    manual_topics: [],
-    manual_files: [],
-    domains: [],
-    experience: "beginner",
-    goal: "gsoc",
-    hours_per_week: "5-10",
-    timeline: "3_months",
-    org_size: "any",
-    roles: ["code"],
-  });
-
+export default function ProfileTab({ flash, onSelectTab, onProfileChange, onClearData }) {
+  const [contributorName, setContributorName] = useState("");
+  const [savedName, setSavedName] = useState("");
+  const [profile, setProfile] = useState({ ...DEFAULT_PROFILE });
   const [savedProfile, setSavedProfile] = useState(null);
   const [claimsCount, setClaimsCount] = useState(0);
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
+  const fileInputRef = useRef(null);
 
   const [newLang, setNewLang] = useState("");
   const [newTopic, setNewTopic] = useState("");
   const [newFile, setNewFile] = useState("");
 
-  // Load profile and claims on mount
   useEffect(() => {
-    if (!user) {
-      setLoading(false);
-      return;
-    }
-
-    setLoading(true);
-    Promise.all([
-      fetch("/api/user/profile", { credentials: "include" })
-        .then((res) => (res.ok ? res.json() : null))
-        .catch(() => null),
-      fetch("/api/user/claims", { credentials: "include" })
-        .then((res) => (res.ok ? res.json() : null))
-        .catch(() => null),
-    ])
-      .then(([profData, claimsData]) => {
-        if (profData) {
-          const sanitized = {
-            languages: Array.isArray(profData.languages) ? profData.languages : [],
-            topics: Array.isArray(profData.topics) ? profData.topics : [],
-            manual_languages: Array.isArray(profData.manual_languages) ? profData.manual_languages : [],
-            manual_topics: Array.isArray(profData.manual_topics) ? profData.manual_topics : [],
-            manual_files: Array.isArray(profData.manual_files) ? profData.manual_files : [],
-            domains: Array.isArray(profData.domains) ? profData.domains : [],
-            experience: profData.experience || "beginner",
-            goal: profData.goal || "gsoc",
-            hours_per_week: profData.hours_per_week || "5-10",
-            timeline: profData.timeline || "3_months",
-            org_size: profData.org_size || "any",
-            roles: Array.isArray(profData.roles) ? profData.roles : ["code"],
-          };
-          setProfile(sanitized);
-          setSavedProfile(JSON.parse(JSON.stringify(sanitized)));
-        }
-        if (claimsData?.claims) {
-          setClaimsCount(claimsData.claims.length);
-        }
-      })
-      .finally(() => {
-        setLoading(false);
-      });
-  }, [user]);
+    const loadedName = getName();
+    const loadedProfile = loadLocalProfile();
+    setContributorName(loadedName);
+    setSavedName(loadedName);
+    setProfile(loadedProfile);
+    setSavedProfile(JSON.parse(JSON.stringify(loadedProfile)));
+    setClaimsCount(getClaims().length);
+  }, []);
 
   // Dirty check between current edits and last saved profile
   const isDirty = useMemo(() => {
     if (!savedProfile) return false;
     return (
+      contributorName.trim().slice(0, 50) !== savedName ||
       JSON.stringify(profile.manual_languages) !== JSON.stringify(savedProfile.manual_languages) ||
       JSON.stringify(profile.manual_topics) !== JSON.stringify(savedProfile.manual_topics) ||
       JSON.stringify(profile.manual_files) !== JSON.stringify(savedProfile.manual_files) ||
@@ -197,7 +164,7 @@ export default function ProfileTab({ user, flash, onSelectTab, onMockLogin }) {
       profile.org_size !== savedProfile.org_size ||
       JSON.stringify(profile.roles) !== JSON.stringify(savedProfile.roles)
     );
-  }, [profile, savedProfile]);
+  }, [contributorName, savedName, profile, savedProfile]);
 
   // Add manual tags (supports comma-separated values)
   const addManual = (type, rawInput, setter) => {
@@ -266,155 +233,99 @@ export default function ProfileTab({ user, flash, onSelectTab, onMockLogin }) {
   // Discard changes
   const handleDiscard = () => {
     if (savedProfile) {
+      setContributorName(savedName);
       setProfile(JSON.parse(JSON.stringify(savedProfile)));
       if (flash) flash("Restored saved profile preferences");
     }
   };
 
-  // Save profile to PostgreSQL
-  const handleSave = async () => {
+  // Save profile to localStorage
+  const handleSave = () => {
     setSaving(true);
-    try {
-      const res = await fetch("/api/user/profile", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({
-          manual_languages: profile.manual_languages,
-          manual_topics: profile.manual_topics,
-          manual_files: profile.manual_files,
-          domains: profile.domains,
-          experience: profile.experience,
-          goal: profile.goal,
-          hours_per_week: profile.hours_per_week,
-          timeline: profile.timeline,
-          org_size: profile.org_size,
-          roles: profile.roles,
-        }),
-      });
+    const cleanedName = saveLocalName(contributorName);
+    const saved = saveLocalProfile({ ...profile, onboarding_completed: true });
+    setContributorName(cleanedName);
+    setSavedName(cleanedName);
+    setProfile(saved);
+    setSavedProfile(JSON.parse(JSON.stringify(saved)));
+    onProfileChange?.(saved, cleanedName);
+    setSaving(false);
+    if (flash) flash("Your preferences have been saved in this browser");
+  };
 
-      if (res.ok) {
-        setSavedProfile(JSON.parse(JSON.stringify(profile)));
-        if (flash) flash("Your preferences have been saved");
-      } else {
-        if (flash) flash("Failed to save preferences", "error");
-      }
-    } catch {
-      if (flash) flash("Network error while saving profile", "error");
+  const handleExportBackup = () => {
+    const data = exportLocalData();
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "gsoc-buddy-backup.json";
+    a.click();
+    URL.revokeObjectURL(url);
+    if (flash) flash("Exported local backup JSON");
+  };
+
+  const handleImportBackup = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const imported = importLocalData(text);
+      setContributorName(imported.name || "");
+      setSavedName(imported.name || "");
+      setProfile(imported.profile);
+      setSavedProfile(JSON.parse(JSON.stringify(imported.profile)));
+      setClaimsCount((imported.claims || []).length);
+      onProfileChange?.(imported.profile, imported.name || "");
+      if (flash) flash("Imported local backup successfully");
+    } catch (err) {
+      if (flash) flash(err.message || "Could not import backup JSON", "error");
     } finally {
-      setSaving(false);
+      e.target.value = "";
     }
   };
 
-  // Re-scan GitHub skills
-  const handleRefreshSkills = async () => {
-    setRefreshing(true);
-    try {
-      const res = await fetch("/api/user/profile/refresh", {
-        method: "POST",
-        credentials: "include",
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        setProfile((prev) => ({
-          ...prev,
-          languages: data.languages || [],
-          topics: data.topics || [],
-        }));
-        setSavedProfile((prev) => ({
-          ...(prev || {}),
-          languages: data.languages || [],
-          topics: data.topics || [],
-        }));
-        if (flash) flash("Skills refreshed from your GitHub profile!");
-      } else {
-        if (flash) flash("Could not refresh skills from GitHub", "error");
-      }
-    } catch {
-      if (flash) flash("Network error while refreshing skills", "error");
-    } finally {
-      setRefreshing(false);
+  const handleClearData = () => {
+    if (!window.confirm("Clear all your saved name, profile, claims, preferences, and history from this browser?")) {
+      return;
     }
+    clearAllData();
+    setContributorName("");
+    setSavedName("");
+    setProfile({ ...DEFAULT_PROFILE });
+    setSavedProfile({ ...DEFAULT_PROFILE });
+    setClaimsCount(0);
+    onClearData?.();
+    if (flash) flash("Cleared all local browser data");
   };
-
-  // Unauthenticated view
-  if (!user) {
-    return (
-      <div className="profile-tab">
-        <div className="profile-unauth-card">
-          <div className="profile-unauth-icon-wrap">
-            <Sparkles size={28} />
-          </div>
-          <h3 className="profile-unauth-title">Contributor Skill Profile</h3>
-          <p className="profile-unauth-desc">
-            Sign in with GitHub to automatically analyze your public repositories, extract your language
-            and framework proficiencies, and tune issue match recommendations to fit your experience.
-          </p>
-          <div className="profile-unauth-actions">
-            <button
-              type="button"
-              className="btn-profile-github-login"
-              onClick={onMockLogin || (() => { window.location.href = "/api/auth/github/login"; })}
-            >
-              <GithubIcon size={14} />
-              <span>Sign in with GitHub</span>
-            </button>
-            {onMockLogin && (
-              <button
-                type="button"
-                className="btn-profile-mock-login"
-                onClick={onMockLogin}
-              >
-                Demo Contributor Login
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="profile-tab">
       {/* ── Contributor Identity Hero Card ── */}
       <div className="profile-hero-card">
         <div className="profile-hero-left">
-          <div className="profile-avatar-wrap">
-            <img
-              src={user.avatar_url || "https://github.com/ghost.png"}
-              alt={user.login}
-              className="profile-avatar-img"
-            />
-            <div className="profile-avatar-badge" title="Active Contributor" />
+          <div className="profile-avatar-wrap" style={{ display: "flex", alignItems: "center", justifyContent: "center", background: "var(--gsoc-yellow-tint)", borderRadius: "50%", width: 44, height: 44 }}>
+            <User size={20} style={{ color: "var(--gsoc-yellow-active)" }} />
           </div>
 
           <div className="profile-user-info">
             <div className="profile-user-name-row">
-              <span className="profile-display-name">{user.name || user.login}</span>
-              <span className="profile-handle-badge">@{user.login}</span>
+              <span className="profile-display-name">{getDisplayName(contributorName)}</span>
+              <span className="profile-handle-badge">Browser-only</span>
             </div>
-            <a
-              href={`https://github.com/${user.login}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="profile-github-link"
-              title="View public GitHub Profile"
-            >
-              <GithubIcon size={12} />
-              <span>View GitHub Profile</span>
-              <ExternalLink size={10} />
-            </a>
+            <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
+              Your data is saved only in this browser
+            </span>
           </div>
         </div>
 
         <div className="profile-hero-right">
-          <div className="profile-scoring-badge" title="AI Issue Fit Scoring Active">
+          <div className="profile-scoring-badge" title="Issue Fit Scoring Active">
             <Sparkles size={13} style={{ color: "var(--gsoc-yellow-active)" }} />
-            <span>AI Fit Scoring Active</span>
+            <span>Fit Scoring Active</span>
           </div>
 
-          <div className="profile-claims-shortcut" title="Claimed issues across all repositories">
+          <div className="profile-claims-shortcut" title="Saved issue claims in this browser">
             <div className="pcs-count-wrap">
               <BookmarkCheck size={14} style={{ color: "var(--gsoc-yellow-active)" }} />
               <span>{claimsCount} Claimed</span>
@@ -436,67 +347,54 @@ export default function ProfileTab({ user, flash, onSelectTab, onMockLogin }) {
       <div className="profile-info-banner">
         <Sparkles size={15} />
         <div>
-          <strong>Personalized Issue &amp; Org Recommendations:</strong> Specific details are optional and can be updated anytime, but help us prioritize the most motivating open-source projects for you.
+          <strong>Your data is saved only in this browser:</strong> No account is needed. Export a JSON backup anytime or clear your data below.
         </div>
       </div>
 
-      {/* ── Card 1: GitHub Detected Skills (Auto-Analyzed) ── */}
+      {/* ── Card 1: Name & Local Backup ── */}
       <div className="profile-card">
         <div className="profile-card-header">
           <div className="pch-title-group">
-            <div className="pch-icon-wrap">
-              <GithubIcon size={14} />
+            <div className="pch-icon-wrap" style={{ color: "var(--gsoc-yellow-active)" }}>
+              <User size={14} />
             </div>
             <div>
-              <h4 className="pch-title">GitHub Detected Skills</h4>
-              <p className="pch-desc">Analyzed automatically from your public repositories and commits</p>
+              <h4 className="pch-title">Your Name &amp; Browser Data</h4>
+              <p className="pch-desc">Optional display name (max 50 characters) and local backup controls</p>
             </div>
           </div>
+        </div>
 
-          <button
-            type="button"
-            className="btn-refresh-skills"
-            onClick={handleRefreshSkills}
-            disabled={refreshing}
-            title="Re-scan your GitHub profile for recent repositories and languages"
-          >
-            <RefreshCw size={11} className={refreshing ? "spin-icon" : ""} />
-            <span>{refreshing ? "Re-scanning..." : "Refresh Skills"}</span>
+        <div className="manual-input-row" style={{ marginBottom: 12 }}>
+          <input
+            type="text"
+            maxLength={50}
+            placeholder="Your name (optional, e.g. Alex)..."
+            value={contributorName}
+            onChange={(e) => setContributorName(e.target.value)}
+          />
+        </div>
+
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button type="button" className="btn-secondary" onClick={handleExportBackup} style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12 }}>
+            <Download size={13} />
+            <span>Export Backup (JSON)</span>
           </button>
-        </div>
-
-        {/* Sub-section: Languages */}
-        <div className="profile-sub-section">
-          <span className="pss-label">Detected Languages</span>
-          {profile.languages.length === 0 ? (
-            <span className="empty-text">No languages detected yet. Add your preferred languages below.</span>
-          ) : (
-            <div className="badge-cloud">
-              {profile.languages.map((lang) => (
-                <span key={lang} className="badge badge-derived" title="Extracted from your GitHub repositories">
-                  <Code2 size={11} style={{ color: "var(--text-muted)" }} />
-                  <span>{lang}</span>
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Sub-section: Topics */}
-        <div className="profile-sub-section">
-          <span className="pss-label">Detected Topics &amp; Frameworks</span>
-          {profile.topics.length === 0 ? (
-            <span className="empty-text">No repository topics detected yet. Specify interested topics below.</span>
-          ) : (
-            <div className="badge-cloud">
-              {profile.topics.map((top) => (
-                <span key={top} className="badge badge-derived" title="Extracted from your GitHub repositories">
-                  <Tag size={10} style={{ color: "var(--text-muted)" }} />
-                  <span>{top}</span>
-                </span>
-              ))}
-            </div>
-          )}
+          <button type="button" className="btn-secondary" onClick={() => fileInputRef.current?.click()} style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12 }}>
+            <Upload size={13} />
+            <span>Import Backup</span>
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json,.json"
+            style={{ display: "none" }}
+            onChange={handleImportBackup}
+          />
+          <button type="button" className="btn-secondary" onClick={handleClearData} style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "#DC2626" }}>
+            <Trash2 size={13} />
+            <span>Clear my data</span>
+          </button>
         </div>
       </div>
 

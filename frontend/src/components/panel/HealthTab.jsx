@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Zap, Clock, ShieldCheck, Terminal, CheckCircle2, FileCheck, MessageSquare, Award, Copy, Check } from "lucide-react";
 import { SafeText } from "../../utils/SafeText";
 import { fmtHours } from "../../utils/format";
+import { getRepoChecklist, setRepoChecklist } from "../../utils/storage";
 
 export default function HealthTab({ health, activeRepo }) {
   const [checkedItems, setCheckedItems] = useState({});
@@ -9,20 +10,14 @@ export default function HealthTab({ health, activeRepo }) {
 
   useEffect(() => {
     if (!activeRepo) return;
-    try {
-      const saved = localStorage.getItem(`onboarding-${activeRepo.id}`);
-      if (saved) setCheckedItems(JSON.parse(saved));
-      else setCheckedItems({});
-    } catch (e) {
-      setCheckedItems({});
-    }
+    setCheckedItems(getRepoChecklist(activeRepo.id));
   }, [activeRepo?.id]);
 
   const toggleCheck = (key) => {
     const next = { ...checkedItems, [key]: !checkedItems[key] };
     setCheckedItems(next);
     if (activeRepo) {
-      localStorage.setItem(`onboarding-${activeRepo.id}`, JSON.stringify(next));
+      setRepoChecklist(activeRepo.id, next);
     }
   };
 
