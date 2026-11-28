@@ -1,27 +1,25 @@
 """
-Simple in-memory per-IP rate limiting.
+Simple in-memory per-IP rate limiting for a single-worker deployment (`uvicorn --workers 1`).
 
-Security notes:
-  - `now` is assigned at the top of dispatch() so the eviction block never
-    raises UnboundLocalError, even when the hits table exceeds 2000 entries.
-  - X-Forwarded-For is only trusted when the request comes from a configured
-    proxy IP list (TRUSTED_PROXY_IPS). Otherwise the socket address is used directly.
+Notes:
+  - Separate, stricter limits protect expensive endpoints (repo ingestion and Groq AI explain).
+  - X-Forwarded-For is only trusted when the request comes from TRUSTED_PROXY_IPS.
 """
 import os
 import time
 from collections import defaultdict, deque
-from typing import Deque, Dict, FrozenSet
+from typing import Deque, Dict, FrozenSet, Tuple
 
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
 
-# S3: load trusted proxy IPs from env at import time (space or comma-separated)
+from backend.config import settings
+
 _raw = os.environ.get("TRUSTED_PROXY_IPS", "")
 TRUSTED_PROXY_IPS: FrozenSet[str] = frozenset(
     ip.strip() for ip in _raw.replace(",", " ").split() if ip.strip()
 )
 
-# Maximum number of distinct IP buckets to keep in memory
 _MAX_BUCKETS = 5000
 
 
@@ -33,27 +31,40 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         self._hits: Dict[str, Deque[float]] = defaultdict(deque)
 
     def _client_key(self, request) -> str:
-        """
-        Return a stable key for the client.
-
-        S3 fix: only use X-Forwarded-For when the connection comes from a
-        known trusted proxy.  Spoofed headers from untrusted sources are
-        ignored and the real socket address is used instead.
-        """
         socket_ip = request.client.host if request.client else "unknown"
         forwarded = request.headers.get("x-forwarded-for")
         if forwarded and socket_ip in TRUSTED_PROXY_IPS:
             return forwarded.split(",")[0].strip()
         return socket_ip
 
+    def _policy_for_request(self, request) -> Tuple[str, int, str]:
+        path = request.url.path
+        method = request.method.upper()
+
+        if method == "POST" and (path == "/api/repos" or path.endswith("/sync")):
+            return (
+                "ingest",
+                settings.rate_limit_ingest,
+                "Demo limit reached: too many repository loads. Please wait a minute and try again.",
+            )
+        if method == "POST" and path.endswith("/explain"):
+            return (
+                "explain",
+                settings.rate_limit_explain,
+                "Demo limit reached: too many AI explanation requests. Please wait a minute and try again.",
+            )
+        return (
+            "general",
+            settings.rate_limit_general or self.max_requests,
+            "Rate limit exceeded. Please try again shortly.",
+        )
+
     async def dispatch(self, request, call_next):
         if request.url.path == "/health":
             return await call_next(request)
 
-        # S1 fix: assign `now` before the eviction block so it is always defined.
         now = time.time()
 
-        # Evict stale entries when the table grows too large.
         if len(self._hits) > _MAX_BUCKETS:
             stale = [
                 k
@@ -63,22 +74,18 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             for k in stale:
                 self._hits.pop(k, None)
 
-        key = self._client_key(request)
+        scope, limit, error_msg = self._policy_for_request(request)
+        key = f"{scope}:{self._client_key(request)}"
         bucket = self._hits[key]
 
         while bucket and now - bucket[0] > self.window_seconds:
             bucket.popleft()
 
-        if len(bucket) >= self.max_requests:
-            return JSONResponse(
-                status_code=429,
-                content={"detail": "Rate limit exceeded. Please try again shortly."},
-            )
+        if len(bucket) >= limit:
+            return JSONResponse(status_code=429, content={"detail": error_msg})
 
         bucket.append(now)
         response = await call_next(request)
-        response.headers["X-RateLimit-Limit"] = str(self.max_requests)
-        response.headers["X-RateLimit-Remaining"] = str(
-            max(0, self.max_requests - len(bucket))
-        )
+        response.headers["X-RateLimit-Limit"] = str(limit)
+        response.headers["X-RateLimit-Remaining"] = str(max(0, limit - len(bucket)))
         return response

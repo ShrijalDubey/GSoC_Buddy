@@ -229,6 +229,11 @@ def ingest_repository(
         item for item in tree_items
         if item.get("type") == "blob" and should_keep_file(item.get("path", ""))
     ]
+    if len(files) > settings.max_repo_total_files:
+        raise ValueError(
+            f"Repository exceeds the size limit: found {len(files)} files "
+            f"(max allowed {settings.max_repo_total_files})."
+        )
     code_files = [
         f for f in files
         if get_language_from_path(f.get("path", "")) in ("Python", "JavaScript", "TypeScript", "Go")
@@ -503,10 +508,6 @@ def sync_repository_issues(repo_id: int, force_full_reconcile: bool = False) -> 
             placeholders = ",".join("?" for _ in closed_ids)
             cursor.execute(
                 f"DELETE FROM mappings WHERE repo_id = ? AND issue_id IN ({placeholders})",
-                (repo_id, *closed_ids),
-            )
-            cursor.execute(
-                f"DELETE FROM issue_claims WHERE repo_id = ? AND issue_id IN ({placeholders})",
                 (repo_id, *closed_ids),
             )
             cursor.execute(

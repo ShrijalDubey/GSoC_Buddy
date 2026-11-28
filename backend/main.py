@@ -4,7 +4,7 @@ GSoC Buddy API entry point: wires FastAPI routers, middleware, and startup initi
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request, Response
+from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
@@ -14,12 +14,10 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from backend.clients.github import GitHubClientError, GitHubRateLimitError
 from backend.config import settings
 from backend.db import init_db
-from backend.routers.auth import github_callback_endpoint, router as auth_router
 from backend.routers.export import router as export_router
 from backend.routers.gsoc import _init_gsoc_cache, router as gsoc_router
 from backend.routers.issues import router as issues_router
 from backend.routers.repos import router as repos_router
-from backend.routers.user import router as user_router
 from backend.security.headers import SecurityHeadersMiddleware
 from backend.security.rate_limit import RateLimitMiddleware
 
@@ -33,23 +31,6 @@ logger = logging.getLogger("gsoc_buddy")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # S5: Reject default/weak JWT secrets outside development
-    _DEFAULT_SECRET = "jwt_fallback_secret_key_123"
-    _is_dev = settings.app_env.lower() == "development"
-    if not _is_dev:
-        if not settings.jwt_secret or settings.jwt_secret == _DEFAULT_SECRET:
-            raise RuntimeError(
-                "CRITICAL: JWT_SECRET is empty or uses the default value. "
-                "Set a secure 32+ character JWT_SECRET in your environment "
-                "(only APP_ENV=development is exempt)."
-            )
-        if len(settings.jwt_secret) < 32:
-            raise RuntimeError(
-                "CRITICAL: JWT_SECRET must be at least 32 characters in non-development environments."
-            )
-        if not settings.encryption_key:
-            raise RuntimeError("CRITICAL: ENCRYPTION_KEY must be set to encrypt tokens.")
-
     # Initialize the database schema
     logger.info("Initializing database...")
     try:
@@ -79,11 +60,11 @@ app = FastAPI(
 # Middleware
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.add_middleware(SecurityHeadersMiddleware)
-app.add_middleware(RateLimitMiddleware, max_requests=120, window_seconds=60)
+app.add_middleware(RateLimitMiddleware, max_requests=settings.rate_limit_general, window_seconds=60)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.allowed_origins,
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -124,29 +105,18 @@ async def global_exception_handler(request: Request, exc: Exception):
 # Base routes
 @app.get("/health")
 def health_check():
-    return {"status": "ok"}
+    return {"status": "ok", "ai_enabled": bool(settings.groq_api_key)}
 
 
 @app.get("/")
-def root_endpoint(request: Request, response: Response):
-    """
-    Redirects root backend requests to the frontend UI (port 5173).
-    Also handles OAuth callbacks if registered root '/' with a '?code=' parameter.
-    """
-    code = request.query_params.get("code")
-    if code:
-        return github_callback_endpoint(request=request, response=response, code=code)
-
-    target_url = "http://localhost:5173/"
-    host = request.headers.get("host") or ""
-    if "127.0.0.1" in host:
-        target_url = "http://127.0.0.1:5173/"
-    return RedirectResponse(url=target_url)
+def root_endpoint():
+    """Redirects root requests to the configured frontend URL, or returns API status."""
+    if settings.frontend_url:
+        return RedirectResponse(url=settings.frontend_url)
+    return {"status": "ok", "service": "gsoc-buddy-api"}
 
 
 # Mount routers
-app.include_router(auth_router)
-app.include_router(user_router)
 app.include_router(repos_router)
 app.include_router(issues_router)
 app.include_router(gsoc_router)

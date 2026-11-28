@@ -1,24 +1,12 @@
 import { useState } from "react";
-import { ArrowRight, GitBranch, Loader2, History, Trash2, Clock, RefreshCw } from "lucide-react";
+import { ArrowRight, GitBranch, Loader2, History, Trash2, RefreshCw } from "lucide-react";
 import GithubIcon from "../ui/GithubIcon";
 
 export default function LoadTab({ 
   repoUrl, setRepoUrl, activeRepo, graph, issues, busy, onIngest, onForceRefresh,
-  user, history = [], onRemoveHistory, onSelectHistory, onMockLogin
+  history = [], onRemoveHistory, onSelectHistory
 }) {
   const [hoveredIndex, setHoveredIndex] = useState(null);
-
-  const formatRelativeTime = (timestamp) => {
-    if (!timestamp) return "";
-    const diffMs = Date.now() - new Date(timestamp).getTime();
-    const diffMins = Math.round(diffMs / 60000);
-    if (diffMins < 1) return "Just now";
-    if (diffMins < 60) return `${diffMins}m ago`;
-    const diffHours = Math.round(diffMins / 60);
-    if (diffHours < 24) return `${diffHours}h ago`;
-    const diffDays = Math.round(diffHours / 24);
-    return `${diffDays}d ago`;
-  };
 
   return (
     <div className="load-section">
@@ -103,13 +91,12 @@ export default function LoadTab({
             <History size={13} style={{ color: "var(--gsoc-yellow-active)" }} />
             <span className="field-label" style={{ margin: 0 }}>Repository History</span>
           </div>
-          {user && history.length > 0 && (
+          {history.length > 0 && (
             <span className="history-count-badge">{history.length} saved</span>
           )}
         </div>
 
-        {user ? (
-          history.length > 0 ? (
+        {history.length > 0 ? (
             <div className="history-list">
               {history.map((item, idx) => {
                 const isActive = activeRepo && activeRepo.owner === item.owner && activeRepo.repo === item.repo;
@@ -128,11 +115,11 @@ export default function LoadTab({
                       <GitBranch size={13} className="history-branch-icon" />
                       <div className="history-info">
                         <span className="history-name">{item.owner}/{item.repo}</span>
-                        <span className="history-time">
-                          <Clock size={10} />
-                          {formatRelativeTime(item.loadedAt)}
-                          {item.filesCount != null && ` · ${item.filesCount} files`}
-                        </span>
+                        {(item.files_count ?? item.filesCount) != null && (
+                          <span className="history-time">
+                            {item.files_count ?? item.filesCount} files
+                          </span>
+                        )}
                       </div>
                     </div>
 
@@ -162,34 +149,9 @@ export default function LoadTab({
             </div>
           ) : (
             <div className="history-empty">
-              <p>No repositories saved yet. Repositories you search while signed in will be pinned here.</p>
+              <p>No repositories saved yet. Repositories you load will appear here (saved in this browser).</p>
             </div>
-          )
-        ) : (
-          /* Non-authenticated state: prompt to login to keep history */
-          <div className="history-login-banner">
-            <div className="history-login-text">
-              <strong>Log in to keep history</strong>
-              <p>Sign in with your GitHub account to preserve your repository history and quick-load recent projects.</p>
-            </div>
-            <div className="history-login-actions">
-              <button
-                type="button"
-                className="btn-history-github-login"
-                onClick={onMockLogin || (() => { window.location.href = "/api/auth/github/login"; })}
-                style={{ cursor: "pointer", font: "inherit", border: "none" }}
-              >
-                <GithubIcon size={13} />
-                <span>Sign in with GitHub</span>
-              </button>
-              {onMockLogin && (
-                <button className="btn-history-demo-login" onClick={onMockLogin}>
-                  Demo Login
-                </button>
-              )}
-            </div>
-          </div>
-        )}
+          )}
       </div>
     </div>
   );

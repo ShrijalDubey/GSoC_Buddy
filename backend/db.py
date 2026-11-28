@@ -1,20 +1,35 @@
 import re
 import logging
 from contextlib import contextmanager
-from sqlalchemy import create_engine, text, Column, Integer, BigInteger, String, Float, ForeignKey, Text, UniqueConstraint, PrimaryKeyConstraint, ForeignKeyConstraint
+from sqlalchemy import create_engine, event, text, Column, Integer, BigInteger, String, Float, ForeignKey, Text, UniqueConstraint, PrimaryKeyConstraint, ForeignKeyConstraint
 from sqlalchemy.orm import declarative_base, sessionmaker
+from sqlalchemy.pool import StaticPool
 from backend.config import settings
 
 logger = logging.getLogger("gsoc_buddy.db")
 
-# Set up database engine and sessionmaker targeting PostgreSQL
-engine = create_engine(
-    settings.database_url,
-    pool_pre_ping=True,
-    pool_size=10,
-    max_overflow=20,
-    pool_recycle=1800,
-)
+# Configure engine per dialect: SQLite in-memory tests use StaticPool and reject pool_size/max_overflow.
+_is_sqlite = settings.database_url.startswith("sqlite")
+if _is_sqlite:
+    _engine_kwargs = {"connect_args": {"check_same_thread": False}}
+    if settings.database_url in ("sqlite://", "sqlite:///:memory:"):
+        _engine_kwargs["poolclass"] = StaticPool
+else:
+    _engine_kwargs = {
+        "pool_pre_ping": True,
+        "pool_size": 10,
+        "max_overflow": 20,
+        "pool_recycle": 1800,
+    }
+
+engine = create_engine(settings.database_url, **_engine_kwargs)
+
+if _is_sqlite:
+    @event.listens_for(engine, "connect")
+    def _set_sqlite_pragma(dbapi_conn, _conn_record):
+        cursor = dbapi_conn.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
@@ -119,19 +134,6 @@ class DBMapping(Base):
         ),
     )
 
-class DBMappingFeedback(Base):
-    __tablename__ = 'mapping_feedback'
-    
-    issue_id = Column(BigInteger, nullable=False)
-    file_path = Column(String(1024), nullable=False)
-    feedback_type = Column(String(10), nullable=False)
-    created_at = Column(String(50), nullable=False)
-    user_id = Column(BigInteger, ForeignKey('users.id', ondelete='SET NULL'), nullable=True)
-    
-    __table_args__ = (
-        PrimaryKeyConstraint('issue_id', 'file_path'),
-    )
-
 class DBExportShareLink(Base):
     __tablename__ = 'export_share_links'
     
@@ -142,103 +144,6 @@ class DBExportShareLink(Base):
     format = Column(String(10), nullable=False)
     expires_at = Column(String(50), nullable=False)
     created_at = Column(String(50), nullable=False)
-
-
-class DBUser(Base):
-    __tablename__ = 'users'
-    
-    id = Column(BigInteger, primary_key=True)
-    login = Column(String(100), nullable=False)
-    avatar_url = Column(String(500), nullable=True)
-    name = Column(String(255), nullable=True)
-    email = Column(String(255), nullable=True)
-    encrypted_access_token = Column(Text, nullable=False)
-    created_at = Column(String(50), nullable=False)
-    updated_at = Column(String(50), nullable=False)
-
-
-class DBUserProfile(Base):
-    __tablename__ = 'user_profiles'
-    
-    user_id = Column(BigInteger, ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
-    languages = Column(Text, default='[]')  # JSON array
-    topics = Column(Text, default='[]')     # JSON array
-    manual_languages = Column(Text, default='[]') # JSON array
-    manual_topics = Column(Text, default='[]')    # JSON array
-    manual_files = Column(Text, default='[]')     # JSON array
-    domains = Column(Text, default='[]')          # JSON array: ["web", "ml", "security", ...]
-    experience = Column(String(50), default='beginner') # beginner, intermediate, experienced
-    goal = Column(String(50), default='gsoc')     # gsoc, learning, portfolio, giving_back
-    hours_per_week = Column(String(50), default='5-10') # <5, 5-10, 10-20, 20+
-    timeline = Column(String(50), default='3_months') # 3_months, next_year, ongoing
-    org_size = Column(String(50), default='any')   # small, large, any
-    roles = Column(Text, default='["code"]')      # JSON array: ["code", "docs", ...]
-    onboarding_completed = Column(Integer, default=0) # 0 or 1
-    created_at = Column(String(50), nullable=False)
-    updated_at = Column(String(50), nullable=False)
-
-
-class DBIssueClaim(Base):
-    """Tracks which user has claimed which issue."""
-    __tablename__ = 'issue_claims'
-    
-    issue_id = Column(BigInteger, nullable=False)
-    user_id  = Column(BigInteger, ForeignKey('users.id', ondelete='CASCADE'), nullable=False)
-    repo_id  = Column(Integer, ForeignKey('repositories.id', ondelete='CASCADE'), nullable=False)
-    claimed_at = Column(String(50), nullable=False)
-    
-    __table_args__ = (
-        PrimaryKeyConstraint('issue_id', 'user_id'),
-    )
-
-
-class DBIssueDifficultyFeedback(Base):
-    """Stores user feedback on issue difficulty rating."""
-    __tablename__ = 'issue_difficulty_feedback'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    issue_id = Column(BigInteger, nullable=False)
-    user_id = Column(BigInteger, ForeignKey('users.id', ondelete='SET NULL'), nullable=True)
-    suggested_level = Column(String(20), nullable=False)
-    created_at = Column(String(50), nullable=False)
-
-
-class DBBeginnerIssueFeedback(Base):
-    """Stores thumbs up/down and 'I solved this' feedback on beginner issue picks."""
-    __tablename__ = 'beginner_issue_feedback'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    issue_id = Column(BigInteger, nullable=False)
-    user_id = Column(BigInteger, ForeignKey('users.id', ondelete='CASCADE'), nullable=False)
-    action = Column(String(20), nullable=False)  # 'up', 'down', 'solved'
-    created_at = Column(String(50), nullable=False)
-
-
-class DBUserRepoHistory(Base):
-    """Tracks repository search and load history for authenticated users."""
-    __tablename__ = 'user_repo_history'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(BigInteger, ForeignKey('users.id', ondelete='CASCADE'), nullable=False)
-    repo_url = Column(String(512), nullable=False)
-    owner = Column(String(255), nullable=False)
-    repo = Column(String(255), nullable=False)
-    loaded_at = Column(String(50), nullable=False)
-    files_count = Column(Integer, nullable=True)
-    issues_count = Column(Integer, nullable=True)
-
-    __table_args__ = (
-        UniqueConstraint('user_id', 'repo_url', name='uq_user_repo_history'),
-    )
-
-
-class DBUserPreference(Base):
-    """Stores UI, visualization and filter preferences for authenticated users."""
-    __tablename__ = 'user_preferences'
-
-    user_id = Column(BigInteger, ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
-    preferences = Column(Text, default='{}')  # JSON string
-    updated_at = Column(String(50), nullable=False)
 
 
 # ── SQLite Compatibility Wrappers for PostgreSQL ──

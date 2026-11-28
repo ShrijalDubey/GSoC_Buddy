@@ -34,8 +34,10 @@ export default function IssuesTab({
     return <div className="empty-state">{activeRepo ? "No issues found for this repository." : "Load a repository first."}</div>;
   }
 
-  const sortOpts = [...SORT_OPTS];
-  if (user) sortOpts.unshift({ value: "best-fit", label: "Best fit for you ✨" });
+  const sortOpts = [
+    { value: "best-fit", label: "Best fit for you ✨" },
+    ...SORT_OPTS,
+  ];
 
   // Count groups for filter pills
   const groupCounts = { "good-first-issue": 0, "stale": 0, "needs-triage": 0, "open": 0 };

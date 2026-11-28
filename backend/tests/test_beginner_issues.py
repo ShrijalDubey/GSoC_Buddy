@@ -10,18 +10,13 @@ from backend.services.beginner_issues import (
     is_assigned_or_claimed,
     is_bot_issue,
     has_claim_comment,
-    is_stale_or_locked,
     score_beginner_issue,
-    find_beginner_issues,
 )
 
 
 @pytest.fixture
 def auth_client():
-    client = TestClient(app)
-    resp = client.post("/api/auth/mock-login")
-    assert resp.status_code == 200
-    return client
+    return TestClient(app)
 
 
 # ── Hard Filters Unit Tests ──
@@ -153,11 +148,6 @@ def test_beginner_score_calculation():
 
 # ── Endpoint Integration Tests ──
 
-def test_beginner_issues_endpoint_requires_auth():
-    client = TestClient(app)
-    resp = client.get("/api/repos/pallets/flask/beginner-issues")
-    assert resp.status_code == 401
-
 
 def test_beginner_issues_endpoint_success(auth_client, monkeypatch):
     # Mock GitHubClient._request to simulate repository issues without network dependency
@@ -247,22 +237,3 @@ def test_beginner_issues_empty_fallback(auth_client, monkeypatch):
     data = resp.json()
     assert data["issues"] == []
     assert data["message"] == "No good beginner issue found right now"
-
-
-def test_beginner_feedback_actions(auth_client):
-    # Test valid actions: up, down, solved
-    for action in ("up", "down", "solved"):
-        resp = auth_client.post(
-            "/api/issues/1001/beginner-feedback",
-            json={"action": action},
-        )
-        assert resp.status_code == 200
-        assert resp.json()["status"] == "ok"
-        assert resp.json()["action"] == action
-
-    # Test invalid action
-    bad_resp = auth_client.post(
-        "/api/issues/1001/beginner-feedback",
-        json={"action": "invalid_action"},
-    )
-    assert bad_resp.status_code == 400

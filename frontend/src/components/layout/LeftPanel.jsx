@@ -118,11 +118,9 @@ export default function LeftPanel({
                   busy={tabProps.busy}
                   onIngest={tabProps.onIngest}
                   onForceRefresh={tabProps.onForceRefresh}
-                  user={user}
                   history={tabProps.history}
                   onRemoveHistory={tabProps.onRemoveHistory}
                   onSelectHistory={tabProps.onSelectHistory}
-                  onMockLogin={tabProps.onMockLogin}
                 />
               )}
               {subTab === "tree" && (

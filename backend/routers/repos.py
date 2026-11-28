@@ -4,17 +4,17 @@ Handles repo ingestion, incremental issue sync, dependency graph data, briefings
 """
 import logging
 import threading
+import time
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from backend.clients.github import GitHubRateLimitError
 from backend.config import settings
 from backend.db import get_db_connection
-from backend.security.session import require_auth
 
 logger = logging.getLogger("gsoc_buddy.repos")
 
@@ -25,6 +25,9 @@ ingestion_status: Dict[str, Dict[str, Any]] = {}
 sync_status: Dict[int, Dict[str, Any]] = {}
 _active_sync_repos: set[int] = set()
 _sync_lock = threading.Lock()
+_active_ingestions: set[str] = set()
+_force_refresh_timestamps: Dict[str, float] = {}
+_ingest_lock = threading.Lock()
 
 
 class RepoIngestRequest(BaseModel):
@@ -69,6 +72,9 @@ def run_ingestion_background(url: str, force_refresh: bool):
     except Exception as e:
         logger.error(f"Background ingestion failed for {url}: {e}", exc_info=True)
         ingestion_status[url] = {"stage": "failed", "progress": 100, "error": str(e), "repo_id": None}
+    finally:
+        with _ingest_lock:
+            _active_ingestions.discard(url.lower())
 
 
 def run_sync_background(repo_id: int):
@@ -110,7 +116,6 @@ def try_start_sync(repo_id: int, background_tasks: BackgroundTasks) -> bool:
 def ingest_repo_endpoint(
     payload: RepoIngestRequest,
     background_tasks: BackgroundTasks,
-    user_id: int = Depends(require_auth),
 ):
     """
     Triggers repository ingestion, or returns cached repo immediately and schedules
@@ -156,6 +161,27 @@ def ingest_repo_endpoint(
                 },
             }
 
+    repo_key = f"{owner.lower()}/{repo_name.lower()}"
+    with _ingest_lock:
+        if payload.force_refresh and settings.force_refresh_cooldown_seconds > 0:
+            last_refresh = _force_refresh_timestamps.get(repo_key)
+            if last_refresh is not None and (time.time() - last_refresh) < settings.force_refresh_cooldown_seconds:
+                remaining = int(settings.force_refresh_cooldown_seconds - (time.time() - last_refresh))
+                raise HTTPException(
+                    status_code=429,
+                    detail=f"Refresh cooldown active. Please wait {remaining}s before force-refreshing again.",
+                )
+
+        url_key = payload.url.lower()
+        if url_key not in _active_ingestions and len(_active_ingestions) >= settings.max_concurrent_ingestions:
+            raise HTTPException(
+                status_code=429,
+                detail="Server is busy processing other repositories. Please try again in a moment.",
+            )
+        _active_ingestions.add(url_key)
+        if payload.force_refresh:
+            _force_refresh_timestamps[repo_key] = time.time()
+
     logger.info(f"Triggering background ingestion for: {payload.url}")
     ingestion_status[payload.url] = {
         "stage": "queued",
@@ -180,7 +206,6 @@ def ingest_repo_endpoint(
 def sync_repo_endpoint(
     id: int,
     background_tasks: BackgroundTasks,
-    user_id: int = Depends(require_auth),
 ):
     """Triggers a background incremental issue sync for an ingested repository."""
     with get_db_connection() as conn:
@@ -273,7 +298,6 @@ def get_repo_graph_endpoint(id: int):
 def save_graph_positions_endpoint(
     id: int,
     payload: GraphPositionsRequest,
-    user_id: int = Depends(require_auth),
 ):
     """Caches node x/y positions for a repo."""
     with get_db_connection() as conn:
@@ -290,7 +314,6 @@ def explain_repo_endpoint(
     id: int,
     request: Request,
     payload: ExplainRepoRequest = ExplainRepoRequest(),
-    user_id: int = Depends(require_auth),
 ):
     """Generates or returns a cached whole-repo AI briefing."""
     with get_db_connection() as conn:

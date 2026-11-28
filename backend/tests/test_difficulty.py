@@ -1,12 +1,10 @@
 import json
-from fastapi.testclient import TestClient
 from backend.services.difficulty import (
     score_issue_v2,
     score_issue,
     _find_keyword_matches,
     DifficultyResult,
 )
-from backend.main import app
 
 
 def test_easy_label_wins():
@@ -96,24 +94,6 @@ def test_backwards_compatible_score_issue():
         title="Doc fix"
     )
     assert lvl == "easy"
-
-
-def test_difficulty_feedback_endpoint():
-    client = TestClient(app)
-    # Authenticate first (S4 fix: endpoint now requires auth)
-    login_resp = client.post("/api/auth/mock-login")
-    assert login_resp.status_code == 200, f"mock-login failed: {login_resp.status_code}"
-    cookies = login_resp.cookies
-
-    # Valid feedback
-    resp = client.post("/api/issues/101/difficulty-feedback", json={"suggested_level": "easier"}, cookies=cookies)
-    assert resp.status_code == 200
-    assert resp.json()["status"] == "ok"
-    assert resp.json()["suggested_level"] == "easier"
-
-    # Invalid feedback level (auth not required to check validation, but send cookies anyway)
-    bad_resp = client.post("/api/issues/101/difficulty-feedback", json={"suggested_level": "impossible"}, cookies=cookies)
-    assert bad_resp.status_code == 400
 
 
 def test_gold_dataset_accuracy_and_regression():

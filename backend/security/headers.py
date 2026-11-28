@@ -1,7 +1,24 @@
 """
 Security response headers middleware.
 """
+from urllib.parse import urlparse
 from starlette.middleware.base import BaseHTTPMiddleware
+
+from backend.config import settings
+
+
+def _build_connect_src() -> str:
+    origins = ["'self'"]
+    for origin in settings.allowed_origins:
+        if origin and origin not in origins:
+            origins.append(origin)
+    if settings.frontend_url:
+        parsed = urlparse(settings.frontend_url)
+        if parsed.scheme and parsed.netloc:
+            fe_origin = f"{parsed.scheme}://{parsed.netloc}"
+            if fe_origin not in origins:
+                origins.append(fe_origin)
+    return " ".join(origins)
 
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
@@ -15,6 +32,6 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             "script-src 'self'; "
             "style-src 'self' 'unsafe-inline'; "
             "img-src 'self' data:; "
-            "connect-src 'self' http://127.0.0.1:8000 http://localhost:8000 http://127.0.0.1:5173 http://localhost:5173"
+            f"connect-src {_build_connect_src()}"
         )
         return response

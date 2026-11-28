@@ -18,8 +18,9 @@ import {
   TestTube2,
   Palette,
   Languages,
+  User,
 } from "lucide-react";
-import GithubIcon from "./GithubIcon";
+import { getName, setName, setProfile, sanitizeName, getDisplayName } from "../../utils/storage";
 
 const ALL_LANGUAGES = [
   "Python",
@@ -141,11 +142,12 @@ const ROLE_OPTIONS = [
   { id: "translation", label: "Translation & i18n", icon: Languages, desc: "Localization into languages" },
 ];
 
-export default function OnboardingModal({ open, onClose, onComplete, user }) {
+export default function OnboardingModal({ open, onClose, onComplete }) {
   const [step, setStep] = useState(1);
   const [saving, setSaving] = useState(false);
 
   // Form State
+  const [contributorName, setContributorName] = useState(() => getName());
   const [selectedLanguages, setSelectedLanguages] = useState(["Python", "JavaScript"]);
   const [selectedDomains, setSelectedDomains] = useState(["web", "devtools"]);
   const [experience, setExperience] = useState("beginner");
@@ -175,8 +177,9 @@ export default function OnboardingModal({ open, onClose, onComplete, user }) {
     );
   };
 
-  const handleFinish = async (skip = false) => {
+  const handleFinish = (skip = false) => {
     setSaving(true);
+    const savedName = skip ? getName() : setName(contributorName);
     const payload = skip
       ? { onboarding_completed: true }
       : {
@@ -191,20 +194,10 @@ export default function OnboardingModal({ open, onClose, onComplete, user }) {
           onboarding_completed: true,
         };
 
-    try {
-      await fetch("/api/user/profile", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify(payload),
-      });
-      if (onComplete) onComplete(payload);
-    } catch (e) {
-      console.error("Failed to save onboarding preferences", e);
-    } finally {
-      setSaving(false);
-      onClose();
-    }
+    const savedProfile = setProfile(payload);
+    if (onComplete) onComplete(savedProfile, savedName);
+    setSaving(false);
+    onClose();
   };
 
   return (
@@ -218,7 +211,7 @@ export default function OnboardingModal({ open, onClose, onComplete, user }) {
             </div>
             <div>
               <h2 className="onboarding-title">
-                Welcome to GSoC Buddy{user?.name ? `, ${user.name.split(" ")[0]}` : ""}!
+                Welcome to GSoC Buddy{sanitizeName(contributorName) ? `, ${getDisplayName(contributorName)}` : ""}!
               </h2>
               <p className="onboarding-subtitle">
                 Personalize your contributor profile to get matched with the best beginner-friendly issues.
@@ -263,9 +256,37 @@ export default function OnboardingModal({ open, onClose, onComplete, user }) {
 
         {/* Modal Body: Steps */}
         <div className="onboarding-body">
-          {/* ── STEP 1: Languages & Domains ── */}
+          {/* ── STEP 1: Name, Languages & Domains ── */}
           {step === 1 && (
             <div className="onboarding-step-content">
+              {/* Optional Contributor Name */}
+              <div className="ob-question-group" style={{ marginBottom: 20 }}>
+                <div className="ob-q-header">
+                  <User size={16} className="ob-q-icon" />
+                  <div>
+                    <h3 className="ob-q-title">What should we call you? (Optional)</h3>
+                    <p className="ob-q-desc">Saved only in this browser — never sent to any server.</p>
+                  </div>
+                </div>
+                <input
+                  type="text"
+                  maxLength={50}
+                  value={contributorName}
+                  onChange={(e) => setContributorName(e.target.value)}
+                  placeholder="Enter your name or leave blank..."
+                  style={{
+                    width: "100%",
+                    maxWidth: 360,
+                    padding: "8px 12px",
+                    borderRadius: "var(--radius-sm)",
+                    border: "1px solid var(--border)",
+                    background: "var(--bg-card)",
+                    color: "var(--text-primary)",
+                    fontSize: 13,
+                  }}
+                />
+              </div>
+
               {/* Question 1: Languages */}
               <div className="ob-question-group">
                 <div className="ob-q-header">

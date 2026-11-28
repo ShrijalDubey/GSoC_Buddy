@@ -48,3 +48,5 @@ Thumbs.db
 
 # PRD documents and internal specs
 *PRD*.md
+
+backend/data/gsoc_organizations_*.json

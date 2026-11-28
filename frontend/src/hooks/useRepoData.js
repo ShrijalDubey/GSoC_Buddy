@@ -1,6 +1,17 @@
 // Hook for loading repository metadata, issues, background sync, health audit, AI explanation, and exports.
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import { api, exportContext } from "../utils/api";
+import { getProfile } from "../utils/storage";
+
+function hasProfilePreferences(profile) {
+  if (!profile) return false;
+  return (
+    (profile.manual_languages?.length || 0) > 0 ||
+    (profile.manual_topics?.length || 0) > 0 ||
+    (profile.manual_files?.length || 0) > 0 ||
+    (profile.domains?.length || 0) > 0
+  );
+}
 
 export function useRepoData(flash) {
   const [repoUrl, setRepoUrl] = useState("");
@@ -10,7 +21,43 @@ export function useRepoData(flash) {
   const [health, setHealth] = useState(null);
   const [ingestStatus, setIngestStatus] = useState({ stage: "queued", progress: 0 });
   const [busy, setBusy] = useState("");
+  const [slowLoad, setSlowLoad] = useState(false);
+  const [aiEnabled, setAiEnabled] = useState(true);
   const syncRunIdRef = useRef(0);
+
+  useEffect(() => {
+    api("/health")
+      .then((data) => {
+        if (typeof data?.ai_enabled === "boolean") {
+          setAiEnabled(data.ai_enabled);
+        }
+      })
+      .catch(() => { });
+  }, []);
+
+  const fetchIssuesForRepo = useCallback(async (repoId, profileOverride = null) => {
+    const profile = profileOverride || getProfile();
+    if (hasProfilePreferences(profile)) {
+      return api(`/api/repos/${repoId}/issues/score`, {
+        method: "POST",
+        body: JSON.stringify(profile),
+      });
+    }
+    return api(`/api/repos/${repoId}/issues`);
+  }, []);
+
+  const rescoreIssues = useCallback(
+    async (profileOverride = null) => {
+      if (!activeRepo?.id) return;
+      try {
+        const scored = await fetchIssuesForRepo(activeRepo.id, profileOverride);
+        setIssues(scored);
+      } catch {
+        // ignore background rescore failures
+      }
+    },
+    [activeRepo?.id, fetchIssuesForRepo]
+  );
 
   const pollBackgroundSync = useCallback(
     async (repoId, runId) => {
@@ -23,7 +70,7 @@ export function useRepoData(flash) {
 
           if (st.stage === "completed") {
             const [iss, h] = await Promise.all([
-              api(`/api/repos/${repoId}/issues`),
+              fetchIssuesForRepo(repoId),
               api(`/api/repos/${repoId}/health`),
             ]);
             if (syncRunIdRef.current !== runId) return;
@@ -34,11 +81,11 @@ export function useRepoData(flash) {
             setActiveRepo((prev) =>
               prev && prev.id === repoId
                 ? {
-                    ...prev,
-                    ingested_at: sum.ingested_at || prev.ingested_at,
-                    open_issue_count: sum.open_issue_count ?? iss.length,
-                    issues_truncated: sum.issues_truncated ?? prev.issues_truncated,
-                  }
+                  ...prev,
+                  ingested_at: sum.ingested_at || prev.ingested_at,
+                  open_issue_count: sum.open_issue_count ?? iss.length,
+                  issues_truncated: sum.issues_truncated ?? prev.issues_truncated,
+                }
                 : prev
             );
 
@@ -66,7 +113,7 @@ export function useRepoData(flash) {
         }
       }
     },
-    [flash]
+    [flash, fetchIssuesForRepo]
   );
 
   const ingest = useCallback(
@@ -77,6 +124,8 @@ export function useRepoData(flash) {
       const currentRunId = syncRunIdRef.current;
 
       setBusy("ingest");
+      setSlowLoad(false);
+      const slowTimer = setTimeout(() => setSlowLoad(true), 4000);
       setIngestStatus({ stage: "queued", progress: 0 });
       try {
         const initRes = await api("/api/repos", {
@@ -104,7 +153,7 @@ export function useRepoData(flash) {
 
         const [g, iss, h] = await Promise.all([
           api(`/api/repos/${repo.id}/graph`),
-          api(`/api/repos/${repo.id}/issues`),
+          fetchIssuesForRepo(repo.id),
           api(`/api/repos/${repo.id}/health`),
         ]);
         setGraph(g);
@@ -122,10 +171,12 @@ export function useRepoData(flash) {
         flash(err.message, "error");
         return null;
       } finally {
+        clearTimeout(slowTimer);
+        setSlowLoad(false);
         setBusy("");
       }
     },
-    [repoUrl, flash, pollBackgroundSync]
+    [repoUrl, flash, pollBackgroundSync, fetchIssuesForRepo]
   );
 
   const explain = useCallback(
@@ -165,21 +216,6 @@ export function useRepoData(flash) {
     }
   }, [activeRepo, flash]);
 
-  const feedback = useCallback(
-    async (issue, filePath, type) => {
-      try {
-        await api(`/api/mappings/${issue.id}/feedback`, {
-          method: "POST",
-          body: JSON.stringify({ file_path: filePath, feedback_type: type }),
-        });
-        flash("Feedback saved");
-      } catch (err) {
-        flash(err.message, "error");
-      }
-    },
-    [flash]
-  );
-
   const doExport = useCallback(
     async (format, selectedIssue) => {
       if (!activeRepo) return;
@@ -204,8 +240,8 @@ export function useRepoData(flash) {
   );
 
   return {
-    repoUrl, setRepoUrl, activeRepo, graph, issues, setIssues, health, busy,
-    ingest, explain, feedback, doExport,
+    repoUrl, setRepoUrl, activeRepo, graph, issues, setIssues, health, busy, slowLoad, aiEnabled,
+    ingest, explain, rescoreIssues, doExport,
     repoExplanation, explainRepo, clearRepoExplanation: () => setRepoExplanation(null),
     ingestStatus,
   };

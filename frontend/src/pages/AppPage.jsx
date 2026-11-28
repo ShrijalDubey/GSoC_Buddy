@@ -12,6 +12,15 @@ import RepoOverviewView from "../components/views/RepoOverviewView";
 import DetailTab from "../components/panel/DetailTab";
 import { useRepoData } from "../hooks/useRepoData";
 import { usePanelResize } from "../hooks/usePanelResize";
+import {
+  getName,
+  getProfile,
+  getPreferences,
+  setPreferences,
+  getHistory,
+  addHistoryEntry,
+  removeHistoryEntry,
+} from "../utils/storage";
 import { FolderGit2, FileText } from "lucide-react";
 import "../styles/panel.css";
 import "../styles/issues.css";
@@ -32,17 +41,18 @@ export default function AppPage() {
     toastTimerRef.current = setTimeout(() => setToast(null), 3800);
   }, []);
 
+  const initialPrefs = useMemo(() => getPreferences(), []);
+  const initialProfile = useMemo(() => getProfile(), []);
+
   // Dark mode state
-  const [darkMode, setDarkMode] = useState(() => {
-    try { return localStorage.getItem('atlo_dark_mode') === 'true'; } catch { return false; }
-  });
+  const [darkMode, setDarkMode] = useState(() => initialPrefs.darkMode);
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', darkMode ? 'dark' : 'light');
-    try { localStorage.setItem('atlo_dark_mode', darkMode); } catch {}
+    setPreferences({ darkMode });
   }, [darkMode]);
 
-  const [user, setUser] = useState(null);
-  const [history, setHistory] = useState([]);
+  const [contributorName, setContributorName] = useState(() => getName());
+  const [history, setHistory] = useState(() => getHistory());
   const [selectedIssue, setSelectedIssue] = useState(null);
   const [panelOpen, setPanelOpen] = useState(true);
 
@@ -52,185 +62,40 @@ export default function AppPage() {
   const [subTab, setSubTab] = useState("load");
 
   // Right View Mode in Ingest Tab: "overview" | "detail"
-  const [rightViewMode, setRightViewMode] = useState("overview");
+  const [rightViewMode, setRightViewMode] = useState(() =>
+    ["overview", "detail"].includes(initialPrefs.rightViewMode) ? initialPrefs.rightViewMode : "overview"
+  );
 
   // Selected GSoC organization for the big right box
   const [selectedOrg, setSelectedOrg] = useState(null);
 
-  // Account modal: null | "claims" | "profile"
+  // Profile & Claims modal: null | "claims" | "profile"
   const [accountModal, setAccountModal] = useState(null);
   // First-time contributor onboarding modal & completion status
-  const [showOnboarding, setShowOnboarding] = useState(false);
-  const [onboardingCompleted, setOnboardingCompleted] = useState(false);
+  const [onboardingCompleted, setOnboardingCompleted] = useState(() => Boolean(initialProfile.onboarding_completed));
+  const [showOnboarding, setShowOnboarding] = useState(() => !initialProfile.onboarding_completed);
 
   const [q, setQ] = useState("");
-  const [diff, setDiff] = useState("all");
-  const [sort, setSort] = useState("confidence");
+  const [diff, setDiff] = useState(() => initialPrefs.diff || "all");
+  const [sort, setSort] = useState(() => initialPrefs.sort || "confidence");
   const [labelF, setLabelF] = useState("");
   const [groupFilter, setGroupFilter] = useState(null);
 
-  // Load user data (History & Preferences) from PostgreSQL
-  const loadUserDataFromDb = useCallback(async (u) => {
-    if (!u) return;
-
-    // 1. Fetch Repository History from PostgreSQL
-    try {
-      const hRes = await fetch("/api/user/history", { credentials: "include" });
-      if (hRes.ok) {
-        const hData = await hRes.json();
-        if (Array.isArray(hData.history) && hData.history.length > 0) {
-          setHistory(hData.history);
-        } else {
-          // If Postgres history empty, migrate from localStorage if present
-          try {
-            const raw = localStorage.getItem(`gsoc_buddy_history_${u.id}`);
-            if (raw) {
-              const localHistory = JSON.parse(raw);
-              if (Array.isArray(localHistory) && localHistory.length > 0) {
-                setHistory(localHistory);
-                localHistory.forEach((item) => {
-                  fetch("/api/user/history", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    credentials: "include",
-                    body: JSON.stringify({
-                      repo_url: item.url,
-                      owner: item.owner,
-                      repo: item.repo,
-                    }),
-                  }).catch(() => {});
-                });
-              }
-            }
-          } catch {}
-        }
-      }
-    } catch (e) {
-      console.warn("Failed to load history from Postgres", e);
-    }
-
-    // 2. Fetch User UI & Search Preferences from PostgreSQL
-    try {
-      const pRes = await fetch("/api/user/preferences", { credentials: "include" });
-      if (pRes.ok) {
-        const pData = await pRes.json();
-        const prefs = pData.preferences || {};
-        if (prefs.diff) setDiff(prefs.diff);
-        if (prefs.sort) setSort(prefs.sort);
-        if (prefs.rightViewMode && ["overview", "detail"].includes(prefs.rightViewMode)) {
-          setRightViewMode(prefs.rightViewMode);
-        }
-      }
-    } catch (e) {
-      console.warn("Failed to load preferences from Postgres", e);
-    }
-
-    // 3. Check Contributor Profile & Onboarding Status
-    try {
-      const profRes = await fetch("/api/user/profile", { credentials: "include" });
-      if (profRes.ok) {
-        const profData = await profRes.json();
-        const completed = !!profData.onboarding_completed;
-        setOnboardingCompleted(completed);
-        if (!completed) {
-          setShowOnboarding(true);
-        }
-      }
-    } catch (e) {
-      console.warn("Failed to check onboarding status", e);
-    }
-  }, []);
-
-  // Save UI Preferences to PostgreSQL
-  const savePreferencesToDb = useCallback(
-    (overrides = {}) => {
-      if (!user?.id) return;
-      const payload = {
-        diff,
-        sort,
-        rightViewMode,
-        ...overrides,
-      };
-      fetch("/api/user/preferences", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ preferences: payload }),
-      }).catch(() => {});
-    },
-    [user, diff, sort, rightViewMode]
-  );
-
-  // Preference handlers
+  // Preference handlers (saved in localStorage)
   const handleDiffChange = (newDiff) => {
     setDiff(newDiff);
-    savePreferencesToDb({ diff: newDiff });
+    setPreferences({ diff: newDiff });
   };
 
   const handleSortChange = (newSort) => {
     setSort(newSort);
-    savePreferencesToDb({ sort: newSort });
+    setPreferences({ sort: newSort });
   };
 
   const handleViewModeChange = (mode) => {
     setRightViewMode(mode);
-    savePreferencesToDb({ rightViewMode: mode });
+    setPreferences({ rightViewMode: mode });
   };
-
-  // Load current authenticated user with credentials
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const authErr = params.get("auth_error");
-    if (authErr) {
-      flash(`GitHub Authentication: ${authErr.replace(/_/g, " ")}`, "error");
-      window.history.replaceState({}, document.title, window.location.pathname);
-    }
-
-    fetch("/api/auth/me", { credentials: "include" })
-      .then((res) => {
-        if (res.ok) return res.json();
-        throw new Error("Not logged in");
-      })
-      .then((data) => {
-        const u = data.user || (data.id && data.login ? data : null);
-        if (u) {
-          setUser(u);
-          loadUserDataFromDb(u);
-        }
-      })
-      .catch(() => {});
-  }, [loadUserDataFromDb]);
-
-  async function handleLogout() {
-    try {
-      await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
-      setUser(null);
-      setHistory([]);
-      flash("Logged out successfully");
-    } catch {
-      flash("Logout failed", "error");
-    }
-  }
-
-  async function handleMockLogin(preferredLogin = "ShrijalDubey") {
-    try {
-      const endpoint = preferredLogin
-        ? `/api/auth/mock-login?login=${encodeURIComponent(preferredLogin)}`
-        : "/api/auth/mock-login";
-      const res = await fetch(endpoint, { method: "POST", credentials: "include" });
-      if (res.ok) {
-        const data = await res.json();
-        const u = data.user || (data.id && data.login ? data : null);
-        if (u) {
-          setUser(u);
-          flash(`Signed in as @${u.login}`);
-          loadUserDataFromDb(u);
-        }
-      }
-    } catch {
-      flash("Sign in failed", "error");
-    }
-  }
 
   const {
     repoUrl,
@@ -240,9 +105,11 @@ export default function AppPage() {
     issues,
     health,
     busy,
+    slowLoad,
+    aiEnabled,
     ingest,
     explain,
-    feedback,
+    rescoreIssues,
     doExport,
     repoExplanation,
     explainRepo,
@@ -286,65 +153,29 @@ export default function AppPage() {
       setSubTab("issues");
       setRightViewMode("overview");
 
-      // Persist history in PostgreSQL and state
-      if (user?.id && urlToLoad) {
+      // Persist history in browser localStorage
+      if (urlToLoad) {
         const cleaned = urlToLoad.trim().replace(/\/$/, "");
         const cleanPath = cleaned.replace(/^https?:\/\/github\.com\//, "");
         const parts = cleanPath.split("/").filter(Boolean);
         const owner = parts[0] || (result.repo ? result.repo.owner : "repo");
         const repoName = parts[1] || (result.repo ? result.repo.repo : "");
 
-        fetch("/api/user/history", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify({
-            repo_url: cleaned,
-            owner,
-            repo: repoName,
-            files_count: result.graph?.nodes?.length || null,
-            issues_count: result.issues?.length || null,
-          }),
-        }).catch(() => {});
-
-        setHistory((prev) => {
-          const filtered = prev.filter((h) => h.url.toLowerCase() !== cleaned.toLowerCase());
-          const updated = [
-            {
-              url: cleaned,
-              owner,
-              repo: repoName,
-              loadedAt: new Date().toISOString(),
-              filesCount: result.graph?.nodes?.length || null,
-              issuesCount: result.issues?.length || null,
-            },
-            ...filtered,
-          ].slice(0, 30);
-
-          try {
-            localStorage.setItem(`gsoc_buddy_history_${user.id}`, JSON.stringify(updated));
-          } catch {}
-          return updated;
+        const updated = addHistoryEntry({
+          url: cleaned,
+          owner,
+          repo: repoName,
+          loaded_at: new Date().toISOString(),
+          files_count: result.graph?.nodes?.length || null,
+          issues_count: result.issues?.length || null,
         });
+        setHistory(updated);
       }
     }
   }
 
   function handleRemoveHistory(urlToRemove) {
-    if (!user?.id) return;
-    // Remove from PostgreSQL
-    fetch(`/api/user/history?url=${encodeURIComponent(urlToRemove)}`, {
-      method: "DELETE",
-      credentials: "include",
-    }).catch(() => {});
-
-    setHistory((prev) => {
-      const updated = prev.filter((h) => h.url !== urlToRemove);
-      try {
-        localStorage.setItem(`gsoc_buddy_history_${user.id}`, JSON.stringify(updated));
-      } catch {}
-      return updated;
-    });
+    setHistory(removeHistoryEntry(urlToRemove));
     flash("Repository removed from history");
   }
 
@@ -549,18 +380,17 @@ export default function AppPage() {
             flash("Failed to generate share link", "error");
           }
         }}
-        onExplainRepo={handleExplainRepo}
+        onExplainRepo={aiEnabled ? handleExplainRepo : null}
         explaining={busy === "explain-repo"}
-        user={user}
-        onLogout={handleLogout}
-        onMockLogin={handleMockLogin}
+        contributorName={contributorName}
         onOpenClaims={() => setAccountModal("claims")}
         onOpenProfile={() => setAccountModal("profile")}
         isIngesting={busy === "ingest"}
         ingestStatus={ingestStatus}
         loadingRepoUrl={repoUrl}
-        onboardingIncomplete={user ? !onboardingCompleted : true}
-        onOpenOnboarding={() => (user ? setShowOnboarding(true) : setAccountModal("profile"))}
+        slowLoad={slowLoad}
+        onboardingIncomplete={!onboardingCompleted}
+        onOpenOnboarding={() => setShowOnboarding(true)}
         darkMode={darkMode}
         onToggleDark={() => setDarkMode(d => !d)}
       />
@@ -597,20 +427,17 @@ export default function AppPage() {
         setSort={handleSortChange}
         diff={diff}
         setDiff={handleDiffChange}
-        user={user}
         flash={flash}
         labelF={labelF}
         setLabelF={setLabelF}
         groupFilter={groupFilter}
         setGroupFilter={setGroupFilter}
         onExplain={handleExplain}
-        onFeedback={feedback}
         health={health}
         history={history}
         onRemoveHistory={handleRemoveHistory}
         onSelectHistory={handleSelectHistory}
         onOpenClaim={handleOpenClaim}
-        onMockLogin={handleMockLogin}
         selectedOrg={selectedOrg}
         onSelectOrg={setSelectedOrg}
         onInspectRepo={handleInspectRepo}
@@ -669,7 +496,7 @@ export default function AppPage() {
                   issues={issues}
                   health={health}
                   onOpenIssues={() => setSubTab("issues")}
-                  onExplainRepo={handleExplainRepo}
+                  onExplainRepo={aiEnabled ? handleExplainRepo : null}
                 />
               )}
 
@@ -680,12 +507,11 @@ export default function AppPage() {
                     graph={graph}
                     busy={busy}
                     onExplain={handleExplain}
-                    onFeedback={feedback}
                     activeRepo={activeRepo}
-                    user={user}
                     onSelectIssue={selectIssue}
-                    onExplainRepo={handleExplainRepo}
+                    onExplainRepo={aiEnabled ? handleExplainRepo : null}
                     explaining={busy === "explain-repo"}
+                    aiEnabled={aiEnabled}
                   />
                 </div>
               )}
@@ -705,28 +531,41 @@ export default function AppPage() {
         activeRepo={activeRepo}
       />
 
-      {/* Account Modal (Claims and Profile) */}
+      {/* Profile & Claims Modal */}
       <AccountModal
         open={!!accountModal}
         initialTab={accountModal || "claims"}
         onClose={() => setAccountModal(null)}
-        user={user}
         flash={flash}
         activeRepo={activeRepo}
         onOpenClaim={handleOpenClaim}
-        onMockLogin={handleMockLogin}
+        onProfileChange={(savedProfile, savedName) => {
+          setContributorName(savedName);
+          setOnboardingCompleted(Boolean(savedProfile?.onboarding_completed));
+          rescoreIssues(savedProfile);
+        }}
+        onClearData={() => {
+          setContributorName("");
+          setHistory([]);
+          setOnboardingCompleted(false);
+          setDiff("all");
+          setSort("confidence");
+          setRightViewMode("overview");
+          rescoreIssues(null);
+        }}
       />
 
       {/* First-Time Contributor Onboarding Modal */}
       <OnboardingModal
         open={showOnboarding}
         onClose={() => setShowOnboarding(false)}
-        onComplete={() => {
+        onComplete={(savedProfile, savedName) => {
           setShowOnboarding(false);
+          setContributorName(savedName || "");
           setOnboardingCompleted(true);
-          flash("Your preferences have been saved");
+          rescoreIssues(savedProfile);
+          flash("Your preferences have been saved in this browser");
         }}
-        user={user}
       />
     </div>
   );

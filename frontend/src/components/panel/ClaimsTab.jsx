@@ -13,6 +13,7 @@ import {
   Compass,
 } from "lucide-react";
 import GithubIcon from "../ui/GithubIcon";
+import { getClaims, removeClaim } from "../../utils/storage";
 
 function formatRelativeTime(isoString) {
   if (!isoString) return "";
@@ -34,67 +35,37 @@ function formatRelativeTime(isoString) {
 }
 
 export default function ClaimsTab({
-  user,
   flash,
   activeRepo,
   onOpenClaim,
   onSelectTab,
-  onMockLogin,
+  onClaimsChange,
 }) {
   const [claims, setClaims] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
   const [repoFilter, setRepoFilter] = useState("all");
   const [diffFilter, setDiffFilter] = useState("all");
   const [unclaimingId, setUnclaimingId] = useState(null);
 
-  // Load claims from backend API
-  const fetchClaims = async () => {
-    if (!user) {
-      setClaims([]);
-      setLoading(false);
-      return;
-    }
+  const fetchClaims = () => {
     setLoading(true);
-    try {
-      const res = await fetch("/api/user/claims", { credentials: "include" });
-      if (res.ok) {
-        const data = await res.json();
-        setClaims(data.claims || []);
-      } else {
-        setClaims([]);
-      }
-    } catch (e) {
-      console.error("Failed to fetch user claims:", e);
-      setClaims([]);
-    } finally {
-      setLoading(false);
-    }
+    setClaims(getClaims());
+    setLoading(false);
   };
 
   useEffect(() => {
     fetchClaims();
-  }, [user]);
+  }, []);
 
-  // Handle unclaiming an issue
-  const handleUnclaim = async (claim) => {
+  // Handle unclaiming an issue from localStorage
+  const handleUnclaim = (claim) => {
     setUnclaimingId(claim.issue_id);
-    try {
-      const res = await fetch(`/api/issues/${claim.issue_id}/claim`, {
-        method: "DELETE",
-        credentials: "include",
-      });
-      if (res.ok) {
-        setClaims((prev) => prev.filter((c) => c.issue_id !== claim.issue_id));
-        flash(`Unclaimed issue #${claim.issue_number || claim.issue_id}`);
-      } else {
-        flash("Failed to unclaim issue", "error");
-      }
-    } catch {
-      flash("Network error while unclaiming issue", "error");
-    } finally {
-      setUnclaimingId(null);
-    }
+    const next = removeClaim(claim.issue_id);
+    setClaims(next);
+    onClaimsChange?.();
+    flash(`Removed claim on issue #${claim.issue_number || claim.issue_id}`);
+    setUnclaimingId(null);
   };
 
   // Distinct repositories list for filtering
@@ -138,43 +109,6 @@ export default function ClaimsTab({
     });
   }, [claims, repoFilter, diffFilter, search]);
 
-  // If user is not logged in
-  if (!user) {
-    return (
-      <div className="claims-tab panel-tab-content">
-        <div className="claims-unauth-card">
-          <div className="cuc-icon-wrap">
-            <BookmarkCheck size={32} />
-          </div>
-          <h3 className="cuc-title">Track Your Claimed Issues</h3>
-          <p className="cuc-desc">
-            Sign in with GitHub to claim beginner-friendly issues across any open-source
-            repositories and organize your GSoC contribution workflow in one place.
-          </p>
-          <div className="cuc-actions">
-            <button
-              type="button"
-              className="btn-claims-github-login"
-              onClick={onMockLogin || (() => { window.location.href = "/api/auth/github/login"; })}
-              style={{ cursor: "pointer", font: "inherit", border: "none" }}
-            >
-              <GithubIcon size={14} /> Sign in with GitHub
-            </button>
-            {onMockLogin && (
-              <button
-                type="button"
-                className="btn-history-mock-login"
-                onClick={onMockLogin}
-              >
-                Demo Contributor Login
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="claims-tab panel-tab-content">
       {/* Header & Stats Banner */}
@@ -195,7 +129,7 @@ export default function ClaimsTab({
           </button>
         </div>
         <p className="section-desc">
-          Issues you have marked to work on across all repositories.
+          Issues you have marked to work on across all repositories. Your data is saved only in this browser.
         </p>
       </div>
 
